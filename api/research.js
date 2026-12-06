@@ -415,9 +415,15 @@ async function gatherLiveEvidence(topic, language) {
   const isEn = language === 'en';
   const pass1Timeout = 2000;
 
+  const cleanedQuery = buildCleanedAcademicQuery(topic);
+  const academicQuery =
+    cleanedQuery && cleanedQuery.toLowerCase() !== topic.toLowerCase()
+      ? cleanedQuery
+      : topic;
+
   const tasks = [
-    fetchOpenAlexSources(topic, pass1Timeout, isEn),
-    fetchPubMedSources(topic, pass1Timeout, isEn),
+    fetchOpenAlexSources(academicQuery, pass1Timeout, isEn),
+    fetchPubMedSources(academicQuery, pass1Timeout, isEn),
     fetchWikipediaSources(topic, 'en', 2, pass1Timeout, isEn)
   ];
   if (language === 'hu') {
@@ -430,17 +436,17 @@ async function gatherLiveEvidence(topic, language) {
   const wikiEn = settled[2]?.status === 'fulfilled' ? settled[2].value : [];
   const wikiHu = settled[3]?.status === 'fulfilled' ? settled[3].value : [];
 
-  // Smart fallback for slang/niche queries when both academic sources returned 0 hits
+  // Fallback query if Pass 1 academic queries returned 0 hits
   const wordCount = topic.split(/\s+/).filter(Boolean).length;
   const remaining = deadline - Date.now();
-  if (openAlex.length === 0 && pubMed.length === 0 && wordCount >= 3 && remaining > 750) {
-    const cleaned = buildCleanedAcademicQuery(topic);
-    if (cleaned && cleaned.toLowerCase() !== topic.toLowerCase()) {
+  if (openAlex.length === 0 && pubMed.length === 0 && wordCount >= 2 && remaining > 750) {
+    const fallbackQuery = academicQuery !== topic ? topic : cleanedQuery;
+    if (fallbackQuery && fallbackQuery.toLowerCase() !== academicQuery.toLowerCase()) {
       const pass2Timeout = Math.min(1400, remaining - 50);
       const retrySettled = await Promise.allSettled([
-        fetchOpenAlexSources(cleaned, pass2Timeout, isEn),
-        fetchPubMedSources(cleaned, pass2Timeout, isEn),
-        wikiEn.length === 0 ? fetchWikipediaSources(cleaned, 'en', 2, pass2Timeout, isEn) : Promise.resolve([])
+        fetchOpenAlexSources(fallbackQuery, pass2Timeout, isEn),
+        fetchPubMedSources(fallbackQuery, pass2Timeout, isEn),
+        wikiEn.length === 0 ? fetchWikipediaSources(fallbackQuery, 'en', 2, pass2Timeout, isEn) : Promise.resolve([])
       ]);
       if (retrySettled[0]?.status === 'fulfilled') openAlex = retrySettled[0].value;
       if (retrySettled[1]?.status === 'fulfilled') pubMed = retrySettled[1].value;
