@@ -911,7 +911,7 @@ async function callGeminiAttempt({ apiKey, model, prompt, useGoogleSearch, jsonM
         throw new UpstreamError(
           isRateLimit
             ? 'A Gemini API átmenetileg túlterhelt (429 kvóta/rate limit).'
-            : `AI szolgáltatói hiba (${resp.status}).`,
+            : `AI szolgáltatói hiba (${resp.status}): ${upstreamMsg.slice(0, 140)}`,
           {
             status: isRateLimit ? 429 : 502,
             code: isRateLimit ? 'RATE_LIMITED' : 'UPSTREAM_HTTP_ERROR',
@@ -1043,6 +1043,7 @@ export default async function handler(req, res) {
   ];
 
   let lastErr = null;
+  const tierErrors = [];
   for (const tier of tiers) {
     if (deadlineMs - Date.now() < 4000) break;
     try {
@@ -1076,6 +1077,9 @@ export default async function handler(req, res) {
         }
       });
     } catch (err) {
+      const safeErrMsg = String(err?.message || 'Unknown error').replace(/key=[^&\s]+/gi, 'key=***');
+      console.error(`[TudasTer][tier:${tier.model}]`, err?.code || 'ERR', safeErrMsg);
+      tierErrors.push({ model: tier.model, grounded: tier.useGoogleSearch, code: err?.code || 'ERR', detail: safeErrMsg });
       if (err instanceof UpstreamError && err.authFailure) {
         return res.status(err.status).json({
           ok: false,
@@ -1099,6 +1103,7 @@ export default async function handler(req, res) {
   return res.status(finalStatus).json({
     ok: false,
     code: finalCode,
-    error: finalMsg
+    error: finalMsg,
+    tierErrors
   });
 }
