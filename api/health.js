@@ -1,8 +1,10 @@
 /**
  * GET /api/health
- * Reports service readiness and whether a server-side GEMINI_API_KEY is configured.
+ * Reports service readiness, multi-engine capability, 38-module registry count, and server key status.
  * Never exposes or logs any secret values.
  */
+import { ALL_MODULE_IDS } from '../lib/modules.js';
+
 export default function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -26,6 +28,9 @@ export default function handler(req, res) {
   return res.status(200).json({
     ok: true,
     service: 'TudasTer AI API',
+    version: '2.5-multi-engine',
+    moduleCount: ALL_MODULE_IDS.length,
+    supportsMultiEngine: true,
     hasServerKey: Boolean(serverKey && serverKey.length > 10),
     defaultModel: 'gemini-3.5-flash-lite',
     timestamp: new Date().toISOString()

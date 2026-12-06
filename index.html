@@ -2354,6 +2354,7 @@
       a { color: #1e40af !important; text-decoration: underline !important; }
     }
   </style>
+  <link rel="stylesheet" href="./css/customizer-modules.css" />
 </head>
 <body>
   <!-- Háttérrács -->
@@ -2476,6 +2477,40 @@
             </div>
           </div>
         </form>
+
+        <!-- TASK 05: Gyors Preset Sáv & 38-Modulos Testreszabó Stúdió -->
+        <div class="studio-bar-wrap">
+          <div id="presetStrip" class="preset-strip" role="group" aria-label="Kutatási előbeállítások"></div>
+
+          <div class="studio-toggle-row">
+            <button type="button" id="studioToggleBtn" class="studio-toggle-btn" aria-expanded="false">
+              <span>⚙️ Modulok testreszabása</span>
+              <span id="studioCountMeta">13 / 38 aktív • ~10–18 mp</span>
+              <span id="engineModeBadge" class="engine-mode-badge">Gyors Egymotoros</span>
+              <span id="studioToggleArrow" style="font-size:0.7rem;">▾</span>
+            </button>
+          </div>
+
+          <div id="studioPanel" class="studio-panel hidden">
+            <div class="studio-topbar">
+              <input
+                type="search"
+                id="studioSearchInput"
+                class="studio-search"
+                placeholder="Modul keresése a 38 opció között..."
+                aria-label="Modul keresése"
+              />
+              <div class="studio-quick-btns">
+                <button type="button" id="studioSelectAllBtn" class="btn-ghost btn-sm btn-cyan-soft">Mind (38)</button>
+                <button type="button" id="studioResetBtn" class="btn-ghost btn-sm">Alaphelyzet</button>
+                <button type="button" id="studioMinimalBtn" class="btn-ghost btn-sm">Csak alap (3)</button>
+              </div>
+            </div>
+
+            <div id="styleControlsBar" class="style-controls-bar"></div>
+            <div id="studioCategories" class="studio-categories"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Gyorsindító javaslatok -->
@@ -2595,6 +2630,15 @@
         </div>
       </nav>
 
+      <!-- PROGRESSZÍV MULTI-ENGINE ÁLLAPOTSÁV -->
+      <div id="multiEngineStatusBar" class="multi-engine-bar hidden no-print" aria-live="polite">
+        <div style="font-size:0.8rem; font-weight:700; color:#e0e7ff;">⚡ Párhuzamos Pro Multi-Engine</div>
+        <div id="enginePillsWrap" class="engine-pills-wrap"></div>
+      </div>
+
+      <!-- CORE ENGINE SKELETON -->
+      <div id="skeletonCoreSlot" class="report-stack hidden no-print" style="gap:16px;"></div>
+
       <!-- A. FEJLÉC BANNER & ÖSSZEFOGLALÓ -->
       <section id="sec-overview" class="section-scroll glass-card report-header-card">
         <div class="report-badges">
@@ -2639,7 +2683,7 @@
       <!-- B. VIZUÁLIS INFOGRAFIKA SZEKCIÓ -->
       <section id="sec-infographic" class="section-scroll report-stack" style="gap: 20px;">
         <!-- 1) Hitelességi Mérőóra (3 SVG körgyűrű) -->
-        <div class="glass-card gauges-card">
+        <div id="gaugesCard" class="glass-card gauges-card">
           <div class="section-kicker" style="color:#34d399;">
             <span class="kicker-line"></span>
             <span>Hitelességi Mérőóra</span>
@@ -2701,7 +2745,7 @@
         <div id="keyMetricsGrid" class="bento-4"></div>
 
         <!-- 3) Hatékonyság vs. Bizonyíték Diagram -->
-        <div class="glass-card chart-card">
+        <div id="chartCard" class="glass-card chart-card">
           <div class="chart-header">
             <div>
               <div class="section-kicker" style="color:#818cf8;">
@@ -2739,6 +2783,12 @@
         </div>
       </section>
 
+      <!-- EXTRA CORE MODULOK (Közösség vs. Labor, Marketing Szűrő) -->
+      <div id="extraCoreSlot" class="report-stack" style="gap:20px;"></div>
+
+      <!-- DEEP ENGINE SKELETON -->
+      <div id="skeletonDeepSlot" class="report-stack hidden no-print" style="gap:16px;"></div>
+
       <!-- C. RÉSZLETES AI MÉLYELEMZÉS (FEJEZETEK) -->
       <section id="sec-deepdive" class="section-scroll">
         <div class="chapters-head">
@@ -2758,6 +2808,12 @@
         <div id="chaptersContainer" class="chapters-stack"></div>
       </section>
 
+      <!-- EXTRA DEEP MODULOK (Statisztika, ELI5, Mechanizmus, Idővonal, Trendek, Szótár, GYIK, Kvíz, Kártyák) -->
+      <div id="extraDeepSlot" class="report-stack" style="gap:20px;"></div>
+
+      <!-- ACTION ENGINE SKELETON -->
+      <div id="skeletonActionSlot" class="report-stack hidden no-print" style="gap:16px;"></div>
+
       <!-- D. LÉPÉSRŐL LÉPÉSRE ÚTITERV -->
       <section id="sec-roadmap" class="section-scroll glass-card roadmap-card">
         <div class="section-kicker" style="color:#22d3ee;">
@@ -2769,6 +2825,9 @@
 
         <div id="roadmapList" class="roadmap-list"></div>
       </section>
+
+      <!-- EXTRA ACTION MODULOK (Pro/Kontra, Pareto, Checklist, Hibák, Költség, Mátrix, Szintek, Kinek való, Eszközök, Esetek, Kérdések) -->
+      <div id="extraActionSlot" class="report-stack" style="gap:20px;"></div>
 
       <!-- E. TÉNY VS. MÍTOSZ -->
       <section id="sec-myths" class="section-scroll">
@@ -2804,6 +2863,9 @@
 
         <div id="videosGrid" class="videos-grid"></div>
       </section>
+
+      <!-- EXTRA MÉDIA MODULOK (Podcastok, Reddit Szálak, Könyvek) -->
+      <div id="extraMediaSlot" class="report-stack" style="gap:20px;"></div>
 
       <!-- G. HITELES FORRÁSOK & KUTATÁSI LINKEK -->
       <section id="sec-sources" class="section-scroll glass-card sources-card">
@@ -2945,7 +3007,9 @@
     </div>
   </footer>
 
-  <!-- ==================== ALKALMAZÁS LOGIKA (VANILLA JS) ==================== -->
+  <!-- ==================== ALKALMAZÁS MODULOK & LOGIKA (VANILLA JS) ==================== -->
+  <script src="./js/modules-registry.js"></script>
+  <script src="./js/extra-renderers.js"></script>
   <script>
     (function () {
       'use strict';
@@ -2987,6 +3051,10 @@
       // =======================================================================
       const HISTORY_KEY = 'tudaster_history_v2';
       const APIKEY_STORE = 'tudaster_custom_apikey_v2';
+      const MODULES_STORE = 'tudaster_selected_modules_v1';
+      const STYLE_STORE = 'tudaster_style_v1';
+      const REG = window.TUDASTER_MODULES;
+      const RENDERERS = window.TUDASTER_RENDERERS;
       const apiKey = ''; // A futtató környezet automatikusan biztosítja, ha üres
 
       // Automatikus modell-lánc: először Canvas/újabb modellek, majd stabil fallbackek
@@ -3000,6 +3068,9 @@
       const state = {
         outputLang: 'hu',       // 'hu' | 'en' | 'auto'
         depth: 'detailed',      // 'detailed' | 'deep'
+        selectedModules: REG ? REG.sanitizeModules(SafeStore.get(MODULES_STORE, null)) : [],
+        style: REG ? REG.sanitizeStyle(SafeStore.get(STYLE_STORE, null)) : { tone: 'balanced', strictness: 'balanced', region: 'hu_eu' },
+        studioOpen: false,
         currentReport: null,
         chartSort: 'effectiveness',
         videoFilter: 'all',
@@ -3036,6 +3107,83 @@
           'szem alatti sötét karikák típusai és célzott kezelése',
           'retinoidok biztonságos alkalmazása szemkörnyéken',
           'allergiás sötét karikák (allergic shiners) kezelése'
+        ],
+        activeModules: [
+          'tldr', 'gauges', 'kpis', 'chart', 'factMyth', 'safetyNote', 'communityVsLab',
+          'chapters', 'glossary', 'miniQuiz', 'flashcards',
+          'roadmap', 'checklist', 'prosCons', 'costTimeline',
+          'tiktokVideos', 'youtubeVideos', 'scientificSources', 'encyclopedicSources', 'followUpTopics'
+        ],
+        communityVsLab: {
+          communityView: 'A TikTok- és fórumközösségek gyakran látványos, hetek alatti csont- és szemformaváltozást ígérnek hunyorgással (squintmaxxing), arccsont-ütögetéssel vagy erős növesztő szérumokkal.',
+          labConsensus: 'A bőrgyógyászati és szemészeti szakirodalom szerint a szemüreg csontozata felnőttkorban nem alakítható át, viszont a bőrminőség, az ödéma és a szemöldök/szempilla-kontraszt biztonságosan 30–35%-os javulást ad.',
+          alignmentScore: 42,
+          keyDivergences: [
+            { claim: 'Hunyorgás & csontütögetés', communitySays: 'Tartós „hunter eyes” csontformát ad.', scienceSays: 'Csak ráncosodást, izomfeszülést és szöveti sérülést okoz.' },
+            { claim: 'Szempillanövesztő szérumok', communitySays: 'Minden szérum ártalmatlan és csak hosszabbít.', scienceSays: 'A prosztaglandin-analógok PAP-szindrómát (zsírpárna-sorvadást) válthatnak ki.' }
+          ]
+        },
+        prosCons: {
+          pros: [
+            { title: 'Kockázatmentes vizuális frissülés', detail: 'Napi SPF 50, alvásrendezés és szemöldök-optimalizálás minimális költséggel látványos hatást ad.' },
+            { title: 'Hosszú távú bőröregedés-lassítás', detail: 'A gyengéd szemkörnyéki retinoidok és fényvédelem évek múlva is védik a 0,5 mm-es periorbitális dermiszt.' }
+          ],
+          cons: [
+            { title: 'Genetikai csontplafon', detail: 'A mélyen ülő szemüreg vagy veleszületett könnyárok krémekkel nem tölthető fel.' },
+            { title: 'Mellékhatás-kockázat aktív szérumoknál', detail: 'Erős savak, magas retinoidok és prosztaglandin-analógok irritálhatják a szemhéjat és a zsírpárnát.' }
+          ]
+        },
+        costTimeline: {
+          budgetTiers: [
+            { tier: 'Költségmentes / Alap', range: '0–8 000 Ft / hó', includes: 'Alvás, sócsökkentés, UV400 napszemüveg, szemöldökigazítás, alap SPF.' },
+            { tier: 'Közepes rutin', range: '10 000–25 000 Ft / 2–3 hó', includes: 'Koffeines szérum, gyengéd szemkörnyéki retinal/peptid, tartósítószer-mentes műkönny.' },
+            { tier: 'Szakorvosi', range: '80 000–250 000 Ft+', includes: 'Bőrgyógyászati polinukleotid, lézer vagy szakorvosi allergiavizsgálat.' }
+          ],
+          milestones: [
+            { timeframe: '30 nap', realisticOutcome: 'Kipihentebb tekintet, kisebb reggeli ödéma és tisztább szemfehérje.' },
+            { timeframe: '90 nap', realisticOutcome: 'Simább bőrtextúra, halványodó pigmentáció, dúsabb természetes szemöldökkeret.' },
+            { timeframe: '365 nap', realisticOutcome: 'Lassított kollagénvesztés és tartósan ápolt, harmonikus szemkörnyék.' }
+          ],
+          naturalCeiling: 'Konzervatív rutinnal a bőrtónus, ödéma és szőrkeret maximálisan optimalizálható; a csontos szemüreg formája genetikai adottság marad.'
+        },
+        glossary: [
+          { term: 'PAP-szindróma', simpleDefinition: 'Prosztaglandin-asszisztált periorbitopátia: bizonyos szempillaszérumok okozta szem körüli zsírszövet-vesztés.', contextNote: 'Ellenőrizd az INCI listát a „-prost” végződésű anyagokra!' },
+          { term: 'Allergic shiners', simpleDefinition: 'Krónikus orrdugulás és allergia miatt kialakuló kékes-lilás vénás pangás a szem alatt.', contextNote: 'Nem szemkrémmel, hanem az allergia kezelésével javul igazán.' },
+          { term: 'Periorbitális bőr', simpleDefinition: 'A szemüreget körülvevő extra vékony (~0,5 mm) bőrterület.', contextNote: '4× vékonyabb az arc többi részénél, így különösen érzékeny.' },
+          { term: 'Peptid-szérum', simpleDefinition: 'Hormonmentes aminosav-láncokat tartalmazó szempilla- és szemöldöktápláló készítmény.', contextNote: 'Biztonságos alternatíva a prosztaglandin-szérumok helyett.' }
+        ],
+        checklist: [
+          { id: 'demo_1', task: 'Napi SPF 50 fényvédő és UV400 napszemüveg bevezetése hunyorgás ellen', category: 'Alap', priority: 'Magas' },
+          { id: 'demo_2', task: 'Sötét karika típusának azonosítása (30 másodperces tükör/húzás teszt)', category: 'Diagnózis', priority: 'Magas' },
+          { id: 'demo_3', task: 'Szempillaszérum INCI ellenőrzése prosztaglandin-analógok kizárására', category: 'Biztonság', priority: 'Magas' },
+          { id: 'demo_4', task: 'Este 5% koffeines / gyengéd szemkörnyéki retinal rutin beállítása (heti 2–3×)', category: 'Rutin', priority: 'Közepes' },
+          { id: 'demo_5', task: 'Szemdörzsölés elhagyása és esetleges allergia kivizsgálása', category: 'Életmód', priority: 'Magas' }
+        ],
+        miniQuiz: [
+          {
+            question: 'Melyik tényező felelős leggyakrabban a kékes-lilás „allergic shiners” szem alatti karikákért?',
+            options: ['Csontozat elmozdulása', 'Krónikus orrdugulás és vénás pangás', 'Túl sok C-vitamin', 'Hideg vizes arcmosás'],
+            correctIndex: 1,
+            explanation: 'Az orr- és melléküregek pangása lassítja a szem alatti vénás elvezetést, így az erek sötétebben látszanak át a 0,5 mm vékony bőrön.'
+          },
+          {
+            question: 'Mi a fő rejtett kockázata a prosztaglandin-analóg szempillaszérumoknak?',
+            options: ['Csontnövekedés', 'Periorbitális zsírpárna-sorvadás (PAP)', 'Azonnali látásjavulás', 'Bőrvastagodás'],
+            correctIndex: 1,
+            explanation: 'A prosztaglandin-analógok (pl. bimatoprost, isopropyl cloprostenate) egyeseknél sorvasztják a szem körüli zsírpárnát, beesettebbé téve a tekintetet.'
+          },
+          {
+            question: 'Milyen vastag átlagosan a szemkörnyéki bőr az arc többi részéhez képest?',
+            options: ['Kb. 0,5 mm (kb. 4× vékonyabb)', 'Kb. 4 mm (2× vastagabb)', 'Ugyanolyan vastag (2 mm)', '8 mm'],
+            correctIndex: 0,
+            explanation: 'A periorbitális bőr ~0,5 mm vastag és kevés faggyúmirigyet tartalmaz, ezért reagál gyorsan a dehidratációra, UV-fényre és irritáló savakra.'
+          }
+        ],
+        flashcards: [
+          { front: 'Miért okozhat beesettebb tekintetet egy erős szempillaszérum?', back: 'A prosztaglandin-analógok kiválthatják a PAP-szindrómát (periorbitális zsírszövet-sorvadás).', tag: 'Biztonság' },
+          { front: 'Hogyan tesztelhető, hogy árnyék vagy pigment okozza-e a karikát?', back: 'Ha erős fenti fényben enyhén felnézve eltűnik a sötétedés, akkor strukturális árnyékról van szó.', tag: 'Diagnózis' },
+          { front: 'Mire való valóban az 5% koffeines szemkörnyéki szérum?', back: 'Érszűkítő hatása átmenetileg (pár órára) mérsékli a reggeli ödémát és puffadást, de szerkezeti karikát nem tüntet el.', tag: 'Hatóanyag' },
+          { front: 'Mi a szemkörnyéki esztétika ~70% / 30% szabálya?', back: 'A csontos szemüreg ~70%-ban genetika, míg a bőrminőség, ödéma és szemöldök/szempilla keret ~30%-a biztonságosan fejleszthető.', tag: 'Alapelv' }
         ],
         isSample: true,
         credibility: {
@@ -3398,6 +3546,34 @@
         ytModalOverlay: document.getElementById('ytModalOverlay'),
         ytModalTitle: document.getElementById('ytModalTitle'),
         ytModalIframe: document.getElementById('ytModalIframe'),
+        multiEngineStatusBar: document.getElementById('multiEngineStatusBar'),
+        enginePillsWrap: document.getElementById('enginePillsWrap'),
+        skeletonCoreSlot: document.getElementById('skeletonCoreSlot'),
+        skeletonDeepSlot: document.getElementById('skeletonDeepSlot'),
+        skeletonActionSlot: document.getElementById('skeletonActionSlot'),
+        extraCoreSlot: document.getElementById('extraCoreSlot'),
+        extraDeepSlot: document.getElementById('extraDeepSlot'),
+        extraActionSlot: document.getElementById('extraActionSlot'),
+        extraMediaSlot: document.getElementById('extraMediaSlot'),
+        presetStrip: document.getElementById('presetStrip'),
+        studioToggleBtn: document.getElementById('studioToggleBtn'),
+        studioCountMeta: document.getElementById('studioCountMeta'),
+        engineModeBadge: document.getElementById('engineModeBadge'),
+        studioToggleArrow: document.getElementById('studioToggleArrow'),
+        studioPanel: document.getElementById('studioPanel'),
+        studioSearchInput: document.getElementById('studioSearchInput'),
+        styleControlsBar: document.getElementById('styleControlsBar'),
+        studioCategories: document.getElementById('studioCategories'),
+        secOverview: document.getElementById('sec-overview'),
+        secInfographic: document.getElementById('sec-infographic'),
+        gaugesCard: document.getElementById('gaugesCard'),
+        keyMetricsGrid: document.getElementById('keyMetricsGrid'),
+        chartCard: document.getElementById('chartCard'),
+        secDeepDive: document.getElementById('sec-deepdive'),
+        secRoadmap: document.getElementById('sec-roadmap'),
+        secMyths: document.getElementById('sec-myths'),
+        secVideos: document.getElementById('sec-videos'),
+        secSources: document.getElementById('sec-sources'),
         toastEl: document.getElementById('toastEl'),
         toastMsg: document.getElementById('toastMsg')
       };
@@ -3464,6 +3640,7 @@
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => dom.toastEl.classList.remove('show'), 3200);
       }
+      window.__tudasterToast = showToast;
 
       function copyToClipboardSafe(text) {
         const ta = document.createElement('textarea');
@@ -3484,6 +3661,7 @@
         document.body.removeChild(ta);
         return ok;
       }
+      window.__tudasterCopySafe = copyToClipboardSafe;
 
       function getStatIconSvg(name) {
         const map = {
@@ -3731,6 +3909,8 @@
           safetyNote,
           followUpTopics,
           isSample: Boolean(d.isSample),
+          activeModules: Array.isArray(d.activeModules) ? d.activeModules : null,
+          style: (d.style && typeof d.style === 'object') ? d.style : null,
           serverMeta: (d.serverMeta && typeof d.serverMeta === 'object') ? d.serverMeta : null,
           createdAt: d.createdAt || Date.now(),
           credibility: {
@@ -3746,7 +3926,33 @@
           roadmap,
           factVsMyth,
           videos,
-          sources
+          sources,
+          // Task 05 extra module passthrough
+          communityVsLab: d.communityVsLab || null,
+          marketingFilter: d.marketingFilter || null,
+          mechanism: d.mechanism || null,
+          glossary: d.glossary || null,
+          faq: d.faq || null,
+          historyTimeline: d.historyTimeline || null,
+          futureTrends: d.futureTrends || null,
+          statsBox: d.statsBox || null,
+          eli5Analogy: d.eli5Analogy || null,
+          miniQuiz: d.miniQuiz || null,
+          flashcards: d.flashcards || null,
+          checklist: d.checklist || null,
+          pareto8020: d.pareto8020 || null,
+          prosCons: d.prosCons || null,
+          mistakes: d.mistakes || null,
+          costTimeline: d.costTimeline || null,
+          comparisonMatrix: d.comparisonMatrix || null,
+          skillLevels: d.skillLevels || null,
+          whoIsItFor: d.whoIsItFor || null,
+          gearIngredients: d.gearIngredients || null,
+          caseStudies: d.caseStudies || null,
+          expertQuestions: d.expertQuestions || null,
+          podcasts: d.podcasts || null,
+          redditThreads: d.redditThreads || null,
+          books: d.books || null
         };
       }
 
@@ -4033,20 +4239,51 @@ REQUIRED JSON SHAPE:
         }
       }
 
+      async function callServerEvidence(topic, language, modules, forceRefresh) {
+        try {
+          const resp = await fetch('/api/evidence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              topic,
+              language: language || 'hu',
+              modules,
+              forceRefresh: Boolean(forceRefresh)
+            })
+          });
+          if (!resp.ok) return { evidence: [], providers: [], durationMs: 0 };
+          const data = await resp.json();
+          return {
+            evidence: Array.isArray(data?.evidence) ? data.evidence : [],
+            providers: Array.isArray(data?.providers) ? data.providers : [],
+            durationMs: Number(data?.durationMs) || 0
+          };
+        } catch (_e) {
+          return { evidence: [], providers: [], durationMs: 0 };
+        }
+      }
+
       async function callServerResearch(topic, language, depth, options = {}) {
         const customKey = (SafeStore.get(APIKEY_STORE, '') || '').trim();
         const mappedDepth = (depth === 'deep' || depth === 'pro') ? 'pro' : 'detailed';
+        const payload = {
+          topic,
+          language: language || 'hu',
+          depth: mappedDepth,
+          modules: Array.isArray(options.modules) ? options.modules : state.selectedModules,
+          style: options.style || state.style,
+          engine: options.engine || 'full',
+          forceRefresh: Boolean(options?.forceRefresh),
+          clientApiKey: customKey || undefined
+        };
+        if (Array.isArray(options.prefetchedEvidence)) {
+          payload.prefetchedEvidence = options.prefetchedEvidence;
+        }
 
         const resp = await fetch('/api/research', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            topic,
-            language: language || 'hu',
-            depth: mappedDepth,
-            forceRefresh: Boolean(options?.forceRefresh),
-            clientApiKey: customKey || undefined
-          })
+          body: JSON.stringify(payload)
         });
 
         let data = null;
@@ -4131,131 +4368,208 @@ REQUIRED JSON SHAPE:
       // =======================================================================
       // 8. RIPORT RENDERELŐ MOTOR
       // =======================================================================
-      function renderReport(reportData) {
+      function renderReport(reportData, opts = {}) {
         const rep = normalizeReportData(reportData, reportData?.originalQuery || reportData?.topicTitle);
         state.currentReport = rep;
-        state.chartSort = 'effectiveness';
-        state.videoFilter = 'all';
-        state.chaptersOpen = true;
+        if (!opts.preserveControls) {
+          state.chartSort = 'effectiveness';
+          state.videoFilter = 'all';
+          state.chaptersOpen = true;
+        }
+
+        const activeModulesList = Array.isArray(rep.activeModules) && rep.activeModules.length
+          ? rep.activeModules
+          : state.selectedModules;
+        const activeSet = new Set(activeModulesList);
+        const pending = opts.pendingEngines || {};
 
         dom.errorSection.classList.add('hidden');
         dom.reportContainer.classList.remove('hidden');
 
-        // A) Header & Summary
-        document.getElementById('repCategory').textContent = rep.category;
-        document.getElementById('repReadTime').textContent = rep.readingTimeMinutes + ' perc olvasás';
-        document.getElementById('repVerdict').textContent = rep.verdictBadge;
+        // A) Header & Summary (hidden only if core engine is still pending)
+        const coreReady = !pending.core;
+        if (dom.secOverview) dom.secOverview.classList.toggle('hidden', !coreReady);
 
-        const modeBadge = document.getElementById('repSourceModeBadge');
-        if (rep.isSample) {
-          modeBadge.textContent = 'Azonnali Minta (Offline)';
-          modeBadge.classList.remove('hidden');
-        } else if (rep.serverMeta) {
-          const m = rep.serverMeta;
-          const sec = m.durationMs ? (m.durationMs / 1000).toFixed(1) + ' mp' : '';
-          const providers = Array.isArray(m.groundingProviders) && m.groundingProviders.length > 0
-            ? m.groundingProviders.slice(0, 3).join(' & ')
-            : '';
+        if (coreReady) {
+          document.getElementById('repCategory').textContent = rep.category;
+          document.getElementById('repReadTime').textContent = rep.readingTimeMinutes + ' perc olvasás';
+          document.getElementById('repVerdict').textContent = rep.verdictBadge;
 
-          if (m.cached) {
-            modeBadge.textContent = 'Gyorsítótárból' + (sec ? ' • ' + sec : '') + (providers ? ' • ' + providers : '');
-          } else if (providers) {
-            modeBadge.textContent = 'Élő tudományos források • ' + providers;
-          } else if (m.grounded) {
-            modeBadge.textContent = 'Élő AI • Valós webes forrásokkal';
+          const modeBadge = document.getElementById('repSourceModeBadge');
+          if (rep.isSample) {
+            modeBadge.textContent = 'Azonnali Minta (Offline)';
+            modeBadge.classList.remove('hidden');
+          } else if (rep.serverMeta) {
+            const m = rep.serverMeta;
+            const sec = m.durationMs ? (m.durationMs / 1000).toFixed(1) + ' mp' : '';
+            const providers = Array.isArray(m.groundingProviders) && m.groundingProviders.length > 0
+              ? m.groundingProviders.slice(0, 3).join(' & ')
+              : '';
+
+            if (m.cached) {
+              modeBadge.textContent = 'Gyorsítótárból' + (sec ? ' • ' + sec : '') + (providers ? ' • ' + providers : '');
+            } else if (providers) {
+              modeBadge.textContent = 'Élő tudományos források • ' + providers;
+            } else if (m.grounded) {
+              modeBadge.textContent = 'Élő AI • Valós webes forrásokkal';
+            } else {
+              const modelTxt = m.modelUsed || 'gemini-3.5-flash-lite';
+              modeBadge.textContent = 'Élő AI • ' + modelTxt + (sec ? ' • ' + sec : '');
+            }
+            modeBadge.classList.remove('hidden');
           } else {
-            const modelTxt = m.modelUsed || 'gemini-3.5-flash-lite';
-            modeBadge.textContent = 'Élő AI • ' + modelTxt + (sec ? ' • ' + sec : '');
+            modeBadge.textContent = 'Élő AI Mélyelemzés';
+            modeBadge.classList.remove('hidden');
           }
-          modeBadge.classList.remove('hidden');
-        } else {
-          modeBadge.textContent = 'Élő AI Mélyelemzés';
-          modeBadge.classList.remove('hidden');
+
+          document.getElementById('repTitle').textContent = rep.topicTitle;
+          document.getElementById('repOriginalQuery').textContent = 'Kutatott kifejezés: „' + rep.originalQuery + '”';
+
+          if (dom.tldrStrip && dom.tldrList) {
+            if (activeSet.has('tldr') && rep.tldr && rep.tldr.length) {
+              dom.tldrList.innerHTML = rep.tldr
+                .map(item => `<li><span class="tldr-dot"></span><span>${formatBold(item)}</span></li>`)
+                .join('');
+              dom.tldrStrip.classList.remove('hidden');
+            } else {
+              dom.tldrList.innerHTML = '';
+              dom.tldrStrip.classList.add('hidden');
+            }
+          }
+
+          if (dom.safetyNoteBox && dom.safetyNoteText) {
+            if (activeSet.has('safetyNote') && rep.safetyNote) {
+              dom.safetyNoteText.innerHTML = formatBold(rep.safetyNote);
+              dom.safetyNoteBox.classList.remove('hidden');
+            } else {
+              dom.safetyNoteText.textContent = '';
+              dom.safetyNoteBox.classList.add('hidden');
+            }
+          }
+
+          document.getElementById('repSummary').innerHTML = rep.executiveSummary
+            .map(p => '<p>' + formatBold(p) + '</p>')
+            .join('');
         }
 
-        document.getElementById('repTitle').textContent = rep.topicTitle;
-        document.getElementById('repOriginalQuery').textContent = 'Kutatott kifejezés: „' + rep.originalQuery + '”';
+        // B) Infografika szekció (gauges, kpis, chart)
+        const showGauges = coreReady && activeSet.has('gauges');
+        const showKpis = coreReady && activeSet.has('kpis');
+        const showChart = coreReady && activeSet.has('chart');
+        if (dom.gaugesCard) dom.gaugesCard.classList.toggle('hidden', !showGauges);
+        if (dom.keyMetricsGrid) dom.keyMetricsGrid.classList.toggle('hidden', !showKpis);
+        if (dom.chartCard) dom.chartCard.classList.toggle('hidden', !showChart);
+        if (dom.secInfographic) dom.secInfographic.classList.toggle('hidden', !showGauges && !showKpis && !showChart);
 
-        // TL;DR kulcspontok
-        if (dom.tldrStrip && dom.tldrList) {
-          if (rep.tldr && rep.tldr.length) {
-            dom.tldrList.innerHTML = rep.tldr
-              .map(item => `<li><span class="tldr-dot"></span><span>${formatBold(item)}</span></li>`)
-              .join('');
-            dom.tldrStrip.classList.remove('hidden');
+        if (showGauges && !opts.skipGauges) {
+          const c = rep.credibility;
+          const circumference = 289.03;
+          const setGauge = (arcId, valId, pct) => {
+            const arc = document.getElementById(arcId);
+            document.getElementById(valId).textContent = pct + '%';
+            arc.style.strokeDashoffset = circumference;
+            requestAnimationFrame(() => {
+              setTimeout(() => {
+                arc.style.strokeDashoffset = circumference - (pct / 100) * circumference;
+              }, 60);
+            });
+          };
+          setGauge('gaugeSciArc', 'gaugeSciVal', c.scientificBase);
+          setGauge('gaugeExpArc', 'gaugeExpVal', c.expertConsensus);
+          setGauge('gaugeHypeArc', 'gaugeHypeVal', c.socialMediaHype);
+          document.getElementById('credibilityNote').innerHTML = '<strong>Összegző értékelés:</strong> ' + formatBold(c.note);
+        }
+
+        if (showKpis) renderKeyMetrics(rep.keyMetrics);
+        if (showChart) {
+          syncSortButtons();
+          renderImpactChart(rep.impactFactors);
+        }
+
+        // Extra Core Modules
+        if (dom.extraCoreSlot) {
+          if (coreReady && RENDERERS) {
+            RENDERERS.renderSlot(dom.extraCoreSlot, rep, activeSet, 'core');
           } else {
-            dom.tldrList.innerHTML = '';
-            dom.tldrStrip.classList.add('hidden');
+            dom.extraCoreSlot.innerHTML = '';
           }
         }
 
-        // Kontextuális biztonsági / hitelességi megjegyzés
-        if (dom.safetyNoteBox && dom.safetyNoteText) {
-          if (rep.safetyNote) {
-            dom.safetyNoteText.innerHTML = formatBold(rep.safetyNote);
-            dom.safetyNoteBox.classList.remove('hidden');
+        // C) Mélyelemző Fejezetek + Extra Deep Modules
+        const deepReady = !pending.deep;
+        const showChapters = deepReady && activeSet.has('chapters') && rep.deepDiveChapters?.length > 0;
+        if (dom.secDeepDive) dom.secDeepDive.classList.toggle('hidden', !showChapters);
+        if (showChapters) renderChapters(rep.deepDiveChapters);
+
+        if (dom.extraDeepSlot) {
+          if (deepReady && RENDERERS) {
+            RENDERERS.renderSlot(dom.extraDeepSlot, rep, activeSet, 'deep');
           } else {
-            dom.safetyNoteText.textContent = '';
-            dom.safetyNoteBox.classList.add('hidden');
+            dom.extraDeepSlot.innerHTML = '';
           }
         }
 
-        document.getElementById('repSummary').innerHTML = rep.executiveSummary
-          .map(p => '<p>' + formatBold(p) + '</p>')
-          .join('');
+        // D) Útiterv + Extra Action Modules
+        const actionReady = !pending.action;
+        const showRoadmap = actionReady && activeSet.has('roadmap') && rep.roadmap?.length > 0;
+        if (dom.secRoadmap) dom.secRoadmap.classList.toggle('hidden', !showRoadmap);
+        if (showRoadmap) renderRoadmap(rep.roadmap);
 
-        // B1) 3 SVG Körgyűrű (Hitelességi Mérőóra)
-        const c = rep.credibility;
-        const circumference = 289.03; // 2 * PI * 46
-        const setGauge = (arcId, valId, pct) => {
-          const arc = document.getElementById(arcId);
-          document.getElementById(valId).textContent = pct + '%';
-          arc.style.strokeDashoffset = circumference;
-          requestAnimationFrame(() => {
-            setTimeout(() => {
-              arc.style.strokeDashoffset = circumference - (pct / 100) * circumference;
-            }, 60);
-          });
-        };
-
-        setGauge('gaugeSciArc', 'gaugeSciVal', c.scientificBase);
-        setGauge('gaugeExpArc', 'gaugeExpVal', c.expertConsensus);
-        setGauge('gaugeHypeArc', 'gaugeHypeVal', c.socialMediaHype);
-        document.getElementById('credibilityNote').innerHTML = '<strong>Összegző értékelés:</strong> ' + formatBold(c.note);
-
-        // B2) 4 Bento Stat Kártya
-        renderKeyMetrics(rep.keyMetrics);
-
-        // B3) Interaktív Hatékonyság vs. Bizonyíték Diagram
-        syncSortButtons();
-        renderImpactChart(rep.impactFactors);
-
-        // C) Mélyelemző Fejezetek
-        renderChapters(rep.deepDiveChapters);
-
-        // D) Útiterv
-        renderRoadmap(rep.roadmap);
+        if (dom.extraActionSlot) {
+          if (actionReady && RENDERERS) {
+            RENDERERS.renderSlot(dom.extraActionSlot, rep, activeSet, 'action');
+          } else {
+            dom.extraActionSlot.innerHTML = '';
+          }
+        }
 
         // E) Tény vs. Mítosz
-        renderMyths(rep.factVsMyth);
+        const showMyths = coreReady && activeSet.has('factMyth') && rep.factVsMyth?.length > 0;
+        if (dom.secMyths) dom.secMyths.classList.toggle('hidden', !showMyths);
+        if (showMyths) renderMyths(rep.factVsMyth);
 
         // F) TikTok & YouTube Videók
-        if (dom.verifiedVideoFilterBtn) {
-          const hasVerifiedVideos = rep.videos.some(v => v.verified);
-          dom.verifiedVideoFilterBtn.classList.toggle('hidden', !hasVerifiedVideos);
+        const allowTT = activeSet.has('tiktokVideos');
+        const allowYT = activeSet.has('youtubeVideos');
+        const showVideos = coreReady && (allowTT || allowYT) && rep.videos?.length > 0;
+        if (dom.secVideos) dom.secVideos.classList.toggle('hidden', !showVideos);
+        if (showVideos) {
+          document.querySelectorAll('.video-filter-btn[data-platform="tiktok"]').forEach(b => b.classList.toggle('hidden', !allowTT));
+          document.querySelectorAll('.video-filter-btn[data-platform="youtube"]').forEach(b => b.classList.toggle('hidden', !allowYT));
+          if (dom.verifiedVideoFilterBtn) {
+            const hasVerifiedVideos = rep.videos.some(v => v.verified);
+            dom.verifiedVideoFilterBtn.classList.toggle('hidden', !hasVerifiedVideos);
+          }
+          syncVideoFilterButtons();
+          renderVideos(rep.videos);
         }
-        syncVideoFilterButtons();
-        renderVideos(rep.videos);
+
+        // Extra Media Modules (Podcasts, Reddit, Books)
+        if (dom.extraMediaSlot) {
+          if (coreReady && RENDERERS) {
+            RENDERERS.renderSlot(dom.extraMediaSlot, rep, activeSet, 'media');
+          } else {
+            dom.extraMediaSlot.innerHTML = '';
+          }
+        }
 
         // G) Források & AI keresési lekérdezések
-        renderSources(rep.sources, rep.serverMeta);
+        const showSources = coreReady && (activeSet.has('scientificSources') || activeSet.has('encyclopedicSources')) && rep.sources?.length > 0;
+        if (dom.secSources) dom.secSources.classList.toggle('hidden', !showSources);
+        if (showSources) renderSources(rep.sources, rep.serverMeta);
 
         // H) További kutatási irányok
-        renderFollowUpTopics(rep.followUpTopics);
+        if (coreReady && activeSet.has('followUpTopics')) {
+          renderFollowUpTopics(rep.followUpTopics);
+        } else if (dom.secFollowUp) {
+          dom.secFollowUp.classList.add('hidden');
+        }
 
-        setTimeout(() => {
-          dom.reportContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 80);
+        if (!opts.skipScroll) {
+          setTimeout(() => {
+            dom.reportContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        }
       }
 
       function renderKeyMetrics(metrics) {
@@ -4749,58 +5063,297 @@ REQUIRED JSON SHAPE:
       }
 
       function reportToMarkdown(rep) {
+        const activeSet = new Set(Array.isArray(rep.activeModules) && rep.activeModules.length ? rep.activeModules : state.selectedModules);
         const lines = [];
         lines.push('# ' + rep.topicTitle);
         lines.push(`*Kategória: ${rep.category} | Olvasási idő: ~${rep.readingTimeMinutes} perc | ${rep.verdictBadge}*\n`);
-        if (rep.tldr && rep.tldr.length) {
+        if (activeSet.has('tldr') && rep.tldr && rep.tldr.length) {
           lines.push('## Kulcspontok (TL;DR)');
           rep.tldr.forEach(item => lines.push('- ' + item));
           lines.push('');
         }
-        if (rep.safetyNote) {
+        if (activeSet.has('safetyNote') && rep.safetyNote) {
           lines.push('> **Biztonsági megjegyzés:** ' + rep.safetyNote + '\n');
         }
         lines.push('## Összefoglaló');
-        rep.executiveSummary.forEach(p => lines.push(p + '\n'));
-        lines.push('## Hitelességi mutatók');
-        lines.push(`- Tudományos alap: **${rep.credibility.scientificBase}%**`);
-        lines.push(`- Szakértői konszenzus: **${rep.credibility.expertConsensus}%**`);
-        lines.push(`- Közösségi média hype: **${rep.credibility.socialMediaHype}%**\n`);
-        lines.push('## Hatékonyság vs. Bizonyíték');
-        rep.impactFactors.forEach(f => {
-          lines.push(`- **${f.name}** (Hatékonyság: ${f.effectiveness}%, Bizonyíték: ${f.evidence}%, Kockázat: ${f.riskLevel}): ${f.detail}`);
-        });
-        lines.push('\n## Részletes elemzés');
-        rep.deepDiveChapters.forEach(ch => {
-          lines.push(`### ${ch.number}. ${ch.title}`);
-          ch.paragraphs.forEach(p => lines.push(p + '\n'));
-          if (ch.callout?.text) lines.push(`> **${ch.callout.title}**: ${ch.callout.text}\n`);
-        });
-        lines.push('## Lépésről lépésre útiterv');
-        rep.roadmap.forEach(r => {
-          lines.push(`### ${r.stepNumber}. ${r.title} (${r.phase})`);
-          lines.push(r.description);
-          r.actions.forEach(a => lines.push('- ' + a));
-          lines.push('');
-        });
-        lines.push('## Tény vs. Mítosz');
-        rep.factVsMyth.forEach(m => {
-          lines.push(`- **Mítosz (${m.badge})**: ${m.myth}\n  - **Valóság**: ${m.fact}`);
-        });
-        lines.push('\n## Ajánlott videók');
-        rep.videos.forEach(v => {
-          lines.push(`- **[${v.platform.toUpperCase()}] ${v.title}** — ${v.description} ([Megnyitás](${buildVideoUrl(v)}))`);
-        });
-        lines.push('\n## Források');
-        rep.sources.forEach(s => {
-          lines.push(`- **${s.title}** (${s.publication}) — ${s.summary} ([Link](${buildSourceUrl(s)}))`);
-        });
+        (rep.executiveSummary || []).forEach(p => lines.push(p + '\n'));
+        if (activeSet.has('gauges') && rep.credibility) {
+          lines.push('## Hitelességi mutatók');
+          lines.push(`- Tudományos alap: **${rep.credibility.scientificBase}%**`);
+          lines.push(`- Szakértői konszenzus: **${rep.credibility.expertConsensus}%**`);
+          lines.push(`- Közösségi média hype: **${rep.credibility.socialMediaHype}%**\n`);
+        }
+        if (activeSet.has('chart') && rep.impactFactors?.length) {
+          lines.push('## Hatékonyság vs. Bizonyíték');
+          rep.impactFactors.forEach(f => {
+            lines.push(`- **${f.name}** (Hatékonyság: ${f.effectiveness}%, Bizonyíték: ${f.evidence}%, Kockázat: ${f.riskLevel}): ${f.detail}`);
+          });
+        }
+        if (activeSet.has('chapters') && rep.deepDiveChapters?.length) {
+          lines.push('\n## Részletes elemzés');
+          rep.deepDiveChapters.forEach(ch => {
+            lines.push(`### ${ch.number}. ${ch.title}`);
+            ch.paragraphs.forEach(p => lines.push(p + '\n'));
+            if (ch.callout?.text) lines.push(`> **${ch.callout.title}**: ${ch.callout.text}\n`);
+          });
+        }
+        if (activeSet.has('roadmap') && rep.roadmap?.length) {
+          lines.push('## Lépésről lépésre útiterv');
+          rep.roadmap.forEach(r => {
+            lines.push(`### ${r.stepNumber}. ${r.title} (${r.phase})`);
+            lines.push(r.description);
+            r.actions.forEach(a => lines.push('- ' + a));
+            lines.push('');
+          });
+        }
+        if (activeSet.has('factMyth') && rep.factVsMyth?.length) {
+          lines.push('## Tény vs. Mítosz');
+          rep.factVsMyth.forEach(m => {
+            lines.push(`- **Mítosz (${m.badge})**: ${m.myth}\n  - **Valóság**: ${m.fact}`);
+          });
+        }
+        if (RENDERERS) RENDERERS.appendExtraMarkdown(lines, rep, activeSet);
+        if ((activeSet.has('tiktokVideos') || activeSet.has('youtubeVideos')) && rep.videos?.length) {
+          lines.push('\n## Ajánlott videók');
+          rep.videos.forEach(v => {
+            lines.push(`- **[${v.platform.toUpperCase()}] ${v.title}** — ${v.description} ([Megnyitás](${buildVideoUrl(v)}))`);
+          });
+        }
+        if ((activeSet.has('scientificSources') || activeSet.has('encyclopedicSources')) && rep.sources?.length) {
+          lines.push('\n## Források');
+          rep.sources.forEach(s => {
+            lines.push(`- **${s.title}** (${s.publication}) — ${s.summary} ([Link](${buildSourceUrl(s)}))`);
+          });
+        }
         return lines.join('\n');
       }
 
       // =======================================================================
-      // 10. FŐ MUNKAFOLYAMAT & ESEMÉNYKEZELŐK
+      // 9B. 38-MODULOS KUTATÓSTÚDIÓ & TESTRESZABÓ UI
       // =======================================================================
+      function persistStudioPrefs() {
+        SafeStore.set(MODULES_STORE, state.selectedModules);
+        SafeStore.set(STYLE_STORE, state.style);
+      }
+
+      function updateStudioMeta() {
+        if (!REG) return;
+        const count = state.selectedModules.length;
+        const plan = REG.partitionModulesForEngines(state.selectedModules, state.depth);
+        const engineCount = Object.keys(plan.engines).length;
+        const isMulti = plan.mode === 'multi' && engineCount > 1;
+        const estText = isMulti
+          ? `~14–26 mp`
+          : (state.depth === 'deep' || count > 10 ? '~15–22 mp' : '~9–16 mp');
+
+        if (dom.studioCountMeta) {
+          dom.studioCountMeta.textContent = `${count} / 38 aktív • ${estText}`;
+        }
+        if (dom.engineModeBadge) {
+          if (isMulti) {
+            dom.engineModeBadge.textContent = engineCount === 3 ? 'Tri-Engine Pro' : 'Dual-Engine Pro';
+            dom.engineModeBadge.classList.add('multi');
+          } else {
+            dom.engineModeBadge.textContent = 'Gyors Egymotoros';
+            dom.engineModeBadge.classList.remove('multi');
+          }
+        }
+      }
+
+      function renderPresetStrip() {
+        if (!REG || !dom.presetStrip) return;
+        const activePreset = REG.detectMatchingPreset(state.selectedModules);
+        dom.presetStrip.innerHTML = Object.values(REG.PRESETS).map(p => `
+          <button type="button" class="preset-pill ${activePreset === p.id ? 'active' : ''}" data-preset="${escapeHtml(p.id)}">
+            ${escapeHtml(p.label)} (${p.modules.length})
+          </button>
+        `).join('');
+
+        dom.presetStrip.querySelectorAll('.preset-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = REG.PRESETS[btn.dataset.preset];
+            if (!p) return;
+            state.selectedModules = p.modules.slice();
+            persistStudioPrefs();
+            renderStudioUI();
+            showToast(`„${p.label}” előbeállítás (${p.modules.length} modul) aktiválva.`);
+          });
+        });
+      }
+
+      function renderStyleControls() {
+        if (!REG || !dom.styleControlsBar) return;
+        const groups = [
+          { key: 'tone', label: 'Hangnem:', opts: REG.STYLE_CONTROLS.tone },
+          { key: 'strictness', label: 'Bizonyíték-szigor:', opts: REG.STYLE_CONTROLS.strictness },
+          { key: 'region', label: 'Régió:', opts: REG.STYLE_CONTROLS.region }
+        ];
+        dom.styleControlsBar.innerHTML = groups.map(g => `
+          <div class="style-group">
+            <span class="style-group-label">${escapeHtml(g.label)}</span>
+            <div class="pill-group">
+              ${g.opts.map(o => `
+                <button type="button" class="seg-btn ${state.style[g.key] === o.id ? 'active' : ''}" data-stylekey="${g.key}" data-styleval="${o.id}">
+                  ${escapeHtml(o.label)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        dom.styleControlsBar.querySelectorAll('[data-stylekey]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.style[btn.dataset.stylekey] = btn.dataset.styleval;
+            persistStudioPrefs();
+            renderStyleControls();
+          });
+        });
+      }
+
+      function renderStudioCategories() {
+        if (!REG || !dom.studioCategories) return;
+        const selectedSet = new Set(state.selectedModules);
+        const query = (dom.studioSearchInput?.value || '').trim().toLowerCase();
+
+        dom.studioCategories.innerHTML = REG.MODULE_CATEGORIES.map(cat => {
+          const allInCat = REG.MODULES.filter(m => m.category === cat.id);
+          const visibleInCat = allInCat.filter(m => {
+            if (!query) return true;
+            return `${m.label} ${m.hint} ${m.id}`.toLowerCase().includes(query);
+          });
+          if (!visibleInCat.length) return '';
+          const activeInCat = allInCat.filter(m => selectedSet.has(m.id)).length;
+          const allSelected = activeInCat === allInCat.length;
+
+          return `
+            <div class="cat-section">
+              <div class="cat-header">
+                <div class="cat-title-wrap">
+                  <span class="cat-title">${escapeHtml(cat.label)}</span>
+                  <span class="cat-count">${activeInCat} / ${allInCat.length}</span>
+                </div>
+                <button type="button" class="btn-ghost btn-sm cat-toggle-btn" data-cat="${escapeHtml(cat.id)}">
+                  ${allSelected ? 'Összes törlése' : 'Mind kijelölése'}
+                </button>
+              </div>
+              <div class="module-grid">
+                ${visibleInCat.map(m => {
+                  const isSel = selectedSet.has(m.id);
+                  return `
+                    <button type="button" class="module-card ${isSel ? 'selected' : ''}" data-mod="${escapeHtml(m.id)}" title="${escapeHtml(m.hint)}">
+                      <span class="module-check">${isSel ? '✓' : ''}</span>
+                      <div class="module-meta">
+                        <div class="module-title"><span>${m.icon}</span><span>${escapeHtml(m.label)}</span></div>
+                        <div class="module-hint">${escapeHtml(m.hint)}</div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        dom.studioCategories.querySelectorAll('.module-card').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.mod;
+            const set = new Set(state.selectedModules);
+            if (set.has(id)) {
+              if (set.size <= 1) {
+                showToast('Legalább 1 modulnak aktívnak kell maradnia.');
+                return;
+              }
+              set.delete(id);
+            } else {
+              set.add(id);
+            }
+            state.selectedModules = REG.sanitizeModules(Array.from(set));
+            persistStudioPrefs();
+            renderStudioUI();
+          });
+        });
+
+        dom.studioCategories.querySelectorAll('.cat-toggle-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const catId = btn.dataset.cat;
+            const allInCat = REG.MODULES.filter(m => m.category === catId).map(m => m.id);
+            const set = new Set(state.selectedModules);
+            const allSelected = allInCat.every(id => set.has(id));
+            if (allSelected) {
+              allInCat.forEach(id => set.delete(id));
+              if (set.size === 0) set.add('tldr');
+            } else {
+              allInCat.forEach(id => set.add(id));
+            }
+            state.selectedModules = REG.sanitizeModules(Array.from(set));
+            persistStudioPrefs();
+            renderStudioUI();
+          });
+        });
+      }
+
+      function renderStudioUI() {
+        renderPresetStrip();
+        renderStyleControls();
+        renderStudioCategories();
+        updateStudioMeta();
+      }
+
+      // =======================================================================
+      // 10. FŐ MUNKAFOLYAMAT & PROGRESSZÍV MULTI-ENGINE VEZÉRLŐ
+      // =======================================================================
+      const ENGINE_LABELS = {
+        core: 'Alap, Hitelesség & Média',
+        deep: 'Mélyelemzés & Tanulás',
+        action: 'Gyakorlati Akcióterv'
+      };
+
+      function getSkeletonSlotForEngine(eng) {
+        if (eng === 'core') return dom.skeletonCoreSlot;
+        if (eng === 'deep') return dom.skeletonDeepSlot;
+        if (eng === 'action') return dom.skeletonActionSlot;
+        return null;
+      }
+
+      function renderSkeletonIntoSlot(eng) {
+        const slot = getSkeletonSlotForEngine(eng);
+        if (!slot) return;
+        slot.classList.remove('hidden');
+        slot.innerHTML = `
+          <div class="skeleton-card">
+            <div style="font-size:0.76rem; font-weight:700; color:#22d3ee;">⏳ ${escapeHtml(ENGINE_LABELS[eng] || eng)} motor dolgozik...</div>
+            <div class="skeleton-line" style="width:62%;"></div>
+            <div class="skeleton-line" style="width:94%;"></div>
+            <div class="skeleton-line" style="width:78%;"></div>
+          </div>
+        `;
+      }
+
+      function clearAllEngineSkeletons() {
+        [dom.skeletonCoreSlot, dom.skeletonDeepSlot, dom.skeletonActionSlot].forEach(el => {
+          if (el) {
+            el.innerHTML = '';
+            el.classList.add('hidden');
+          }
+        });
+      }
+
+      function renderMultiEngineStatusBar(engineStates) {
+        if (!dom.multiEngineStatusBar || !dom.enginePillsWrap) return;
+        const entries = Object.entries(engineStates);
+        if (!entries.length) {
+          dom.multiEngineStatusBar.classList.add('hidden');
+          return;
+        }
+        dom.multiEngineStatusBar.classList.remove('hidden');
+        dom.enginePillsWrap.innerHTML = entries.map(([eng, st]) => {
+          const cls = st.status === 'done' ? 'done' : st.status === 'error' ? 'error' : '';
+          const icon = st.status === 'done' ? '✅' : st.status === 'error' ? '✕' : '⏳';
+          const timing = st.durationMs ? ` (${(st.durationMs / 1000).toFixed(1)}s)` : '';
+          return `<span class="engine-status-pill ${cls}">${icon} ${escapeHtml(ENGINE_LABELS[eng] || eng)}${escapeHtml(timing)}</span>`;
+        }).join('');
+      }
+
       async function runLiveResearch(rawTopic, options = {}) {
         const topic = String(rawTopic || '').trim();
         if (!topic) {
@@ -4813,32 +5366,181 @@ REQUIRED JSON SHAPE:
         state.lastTopic = topic;
         dom.topicInput.value = topic;
         syncClearButton();
-        startLoader(topic);
+        clearAllEngineSkeletons();
+        if (dom.multiEngineStatusBar) dom.multiEngineStatusBar.classList.add('hidden');
 
-        try {
-          const result = await callServerResearch(topic, state.outputLang, state.depth, options);
-          setLoaderState(100, 3);
+        const selectedMods = REG ? REG.sanitizeModules(state.selectedModules) : state.selectedModules;
+        const plan = REG ? REG.partitionModulesForEngines(selectedMods, state.depth) : { mode: 'single', engines: { full: selectedMods } };
+        const activeEngines = Object.keys(plan.engines);
 
-          const normalized = normalizeReportData(result.report, topic);
-          normalized.isSample = false;
-          normalized.serverMeta = result.meta || null;
+        // Single-Engine Fast Path
+        if (plan.mode === 'single' || activeEngines.length <= 1) {
+          const singleEngine = activeEngines[0] || 'full';
+          startLoader(topic);
+          try {
+            const result = await callServerResearch(topic, state.outputLang, state.depth, {
+              ...options,
+              engine: singleEngine,
+              modules: selectedMods,
+              style: state.style
+            });
+            setLoaderState(100, 3);
+            const normalized = normalizeReportData({ ...result.report, activeModules: selectedMods, style: { ...state.style } }, topic);
+            normalized.isSample = false;
+            normalized.serverMeta = result.meta || null;
 
-          setTimeout(() => {
+            setTimeout(() => {
+              stopLoader();
+              saveToHistory(normalized);
+              renderReport(normalized);
+              showToast('Mélyelemzés és infografika elkészült!');
+            }, 220);
+          } catch (err) {
             stopLoader();
-            saveToHistory(normalized);
-            renderReport(normalized);
-            showToast('Mélyelemzés és infografika elkészült!');
-          }, 260);
-        } catch (err) {
-          stopLoader();
-          dom.errorDetailText.textContent = err?.message || 'Hálózati vagy API hiba történt. Kérjük, próbáld újra.';
+            dom.errorDetailText.textContent = err?.message || 'Hálózati vagy API hiba történt. Kérjük, próbáld újra.';
+            dom.errorSection.classList.remove('hidden');
+            dom.errorSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          return;
+        }
+
+        // Progressive Multi-Engine Pro Path
+        startLoader(topic);
+        if (dom.loaderKicker) dom.loaderKicker.textContent = '1/3 Élő tudományos források (PubMed, OpenAlex, Wikipedia) gyűjtése...';
+        const multiStart = Date.now();
+        const ev = await callServerEvidence(topic, state.outputLang, selectedMods, options.forceRefresh);
+
+        // Transition immediately to Report Shell with Live Skeletons
+        stopLoader();
+        state.isLoading = true;
+        dom.submitBtn.disabled = true;
+        dom.errorSection.classList.add('hidden');
+        dom.reportContainer.classList.remove('hidden');
+
+        const pendingEngines = {
+          core: Boolean(plan.engines.core),
+          deep: Boolean(plan.engines.deep),
+          action: Boolean(plan.engines.action)
+        };
+        const engineStates = {};
+        activeEngines.forEach(e => {
+          engineStates[e] = { status: 'running', durationMs: 0 };
+          renderSkeletonIntoSlot(e);
+        });
+        renderMultiEngineStatusBar(engineStates);
+
+        const mergedReport = {
+          topicTitle: topic,
+          originalQuery: topic,
+          category: 'Pro Multi-Engine Elemzés',
+          readingTimeMinutes: 12,
+          verdictBadge: 'Feldolgozás folyamatban',
+          executiveSummary: ['Az élő tudományos források beérkeztek, a párhuzamos motorok dolgoznak...'],
+          activeModules: selectedMods.slice(),
+          style: { ...state.style },
+          isSample: false,
+          createdAt: Date.now()
+        };
+
+        renderReport(mergedReport, { pendingEngines, skipScroll: false });
+
+        let firstEngineRendered = false;
+        let successCount = 0;
+
+        const launchEngine = async (eng) => {
+          const engStart = Date.now();
+          try {
+            const res = await callServerResearch(topic, state.outputLang, state.depth, {
+              ...options,
+              engine: eng,
+              modules: selectedMods,
+              style: state.style,
+              prefetchedEvidence: ev.evidence
+            });
+            Object.assign(mergedReport, res.report);
+            mergedReport.activeModules = selectedMods.slice();
+            mergedReport.style = { ...state.style };
+            mergedReport.serverMeta = {
+              ...(mergedReport.serverMeta || {}),
+              ...(res.meta || {}),
+              durationMs: Date.now() - multiStart,
+              groundingProviders: [...new Set([...(ev.providers || []), ...(res.meta?.groundingProviders || [])])]
+            };
+
+            pendingEngines[eng] = false;
+            engineStates[eng] = { status: 'done', durationMs: res.meta?.durationMs || (Date.now() - engStart) };
+            successCount++;
+
+            const slot = getSkeletonSlotForEngine(eng);
+            if (slot) { slot.innerHTML = ''; slot.classList.add('hidden'); }
+            renderMultiEngineStatusBar(engineStates);
+
+            const shouldSkipScroll = firstEngineRendered;
+            firstEngineRendered = true;
+            renderReport(mergedReport, {
+              pendingEngines,
+              skipScroll: shouldSkipScroll,
+              preserveControls: shouldSkipScroll,
+              skipGauges: eng !== 'core' && !shouldSkipScroll ? false : (eng !== 'core')
+            });
+          } catch (err) {
+            pendingEngines[eng] = false;
+            engineStates[eng] = { status: 'error', durationMs: Date.now() - engStart };
+            renderMultiEngineStatusBar(engineStates);
+
+            const slot = getSkeletonSlotForEngine(eng);
+            if (slot) {
+              slot.classList.remove('hidden');
+              slot.innerHTML = `
+                <div class="engine-retry-box">
+                  <div style="font-size:0.84rem; color:#fda4af;">
+                    <strong>${escapeHtml(ENGINE_LABELS[eng] || eng)} hiba:</strong> ${escapeHtml(err?.message || 'Időtúllépés vagy hálózati hiba.')}
+                  </div>
+                  <button type="button" class="btn-ghost btn-sm retry-single-engine-btn" data-retryeng="${escapeHtml(eng)}" style="border-color:rgba(251,113,133,0.45); color:#fff;">
+                    ↻ Újrapróbálás
+                  </button>
+                </div>
+              `;
+              const retryBtn = slot.querySelector('.retry-single-engine-btn');
+              if (retryBtn) {
+                retryBtn.addEventListener('click', () => {
+                  pendingEngines[eng] = true;
+                  engineStates[eng] = { status: 'running', durationMs: 0 };
+                  renderSkeletonIntoSlot(eng);
+                  renderMultiEngineStatusBar(engineStates);
+                  launchEngine(eng).then(() => {
+                    if (successCount > 0) saveToHistory(normalizeReportData(mergedReport, topic));
+                  });
+                });
+              }
+            }
+          }
+        };
+
+        await Promise.allSettled(activeEngines.map(launchEngine));
+        state.isLoading = false;
+        dom.submitBtn.disabled = false;
+
+        if (successCount > 0) {
+          const finalNorm = normalizeReportData(mergedReport, topic);
+          finalNorm.activeModules = selectedMods.slice();
+          finalNorm.style = { ...state.style };
+          finalNorm.serverMeta = mergedReport.serverMeta;
+          saveToHistory(finalNorm);
+          showToast(successCount === activeEngines.length
+            ? `Teljes ${activeEngines.length}-motoros kutatás elkészült!`
+            : 'Részleges eredmények megjelenítve — a hibás blokk újrapróbálható.');
+        } else {
+          dom.reportContainer.classList.add('hidden');
+          dom.errorDetailText.textContent = 'Egyik AI motor sem tudott válaszolni. Kérjük, próbáld újra.';
           dom.errorSection.classList.remove('hidden');
-          dom.errorSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }
 
       function loadSampleReport() {
         stopLoader();
+        clearAllEngineSkeletons();
+        if (dom.multiEngineStatusBar) dom.multiEngineStatusBar.classList.add('hidden');
         dom.topicInput.value = SAMPLE_REPORT.originalQuery;
         syncClearButton();
         renderReport(SAMPLE_REPORT);
@@ -4884,11 +5586,16 @@ REQUIRED JSON SHAPE:
         setupScrollSpy();
         dom.customApiKeyInput.value = SafeStore.get(APIKEY_STORE, '') || '';
 
-        // URL paraméterek kezelése (?q=...&lang=...&depth=...)
+        const REG = window.TUDASTER_MODULES;
+        // URL paraméterek kezelése (?q=...&lang=...&depth=...&m=...&tone=...&strict=...&reg=...)
         const urlParams = new URLSearchParams(window.location.search);
         const paramQ = (urlParams.get('q') || '').trim();
         const paramLang = (urlParams.get('lang') || '').trim().toLowerCase();
         const paramDepth = (urlParams.get('depth') || '').trim().toLowerCase();
+        const paramM = (urlParams.get('m') || '').trim();
+        const paramTone = (urlParams.get('tone') || '').trim().toLowerCase();
+        const paramStrict = (urlParams.get('strict') || '').trim().toLowerCase();
+        const paramReg = (urlParams.get('reg') || '').trim().toLowerCase();
 
         if (['hu', 'en', 'auto'].includes(paramLang)) {
           state.outputLang = paramLang;
@@ -4899,6 +5606,66 @@ REQUIRED JSON SHAPE:
           state.depth = uiDepth;
           document.querySelectorAll('.depth-btn').forEach(b => b.classList.toggle('active-cyan', b.dataset.depth === uiDepth));
         }
+        if (REG && paramM && typeof REG.decodeModulesMask === 'function') {
+          const decoded = REG.decodeModulesMask(paramM);
+          if (Array.isArray(decoded) && decoded.length > 0) {
+            state.selectedModules = REG.sanitizeModules(decoded);
+          }
+        }
+        if (REG && (paramTone || paramStrict || paramReg)) {
+          const baseStyle = state.style || REG.DEFAULT_STYLE || {};
+          state.style = REG.sanitizeStyle({
+            tone: paramTone || baseStyle.tone,
+            strictness: paramStrict || baseStyle.strictness,
+            region: paramReg || baseStyle.region
+          });
+        }
+        if (typeof persistStudioPrefs === 'function') persistStudioPrefs();
+        if (typeof renderStudioUI === 'function') renderStudioUI();
+
+        const studioToggleBtn = document.getElementById('studioToggleBtn');
+        const studioToggleArrow = document.getElementById('studioToggleArrow');
+        const studioPanel = document.getElementById('studioPanel');
+        if (studioToggleBtn && studioPanel) {
+          studioToggleBtn.addEventListener('click', () => {
+            state.studioOpen = !state.studioOpen;
+            studioPanel.classList.toggle('hidden', !state.studioOpen);
+            studioToggleBtn.setAttribute('aria-expanded', state.studioOpen ? 'true' : 'false');
+            if (studioToggleArrow) studioToggleArrow.textContent = state.studioOpen ? '▴' : '▾';
+          });
+        }
+        const studioSearchInput = document.getElementById('studioSearchInput');
+        if (studioSearchInput) {
+          studioSearchInput.addEventListener('input', () => {
+            if (typeof renderStudioCategories === 'function') renderStudioCategories();
+          });
+        }
+        const studioSelectAllBtn = document.getElementById('studioSelectAllBtn');
+        if (studioSelectAllBtn && REG) {
+          studioSelectAllBtn.addEventListener('click', () => {
+            state.selectedModules = REG.ALL_MODULE_IDS.slice();
+            if (typeof persistStudioPrefs === 'function') persistStudioPrefs();
+            if (typeof renderStudioUI === 'function') renderStudioUI();
+          });
+        }
+        const studioResetBtn = document.getElementById('studioResetBtn');
+        if (studioResetBtn && REG) {
+          studioResetBtn.addEventListener('click', () => {
+            state.selectedModules = (REG.PRESETS?.default?.modules || REG.ALL_MODULE_IDS).slice();
+            state.style = { ...(REG.DEFAULT_STYLE || { tone: 'balanced', strictness: 'balanced', region: 'hu_eu' }) };
+            if (typeof persistStudioPrefs === 'function') persistStudioPrefs();
+            if (typeof renderStudioUI === 'function') renderStudioUI();
+          });
+        }
+        const studioMinimalBtn = document.getElementById('studioMinimalBtn');
+        if (studioMinimalBtn && REG) {
+          studioMinimalBtn.addEventListener('click', () => {
+            state.selectedModules = REG.sanitizeModules(['tldr', 'gauges', 'chapters']);
+            if (typeof persistStudioPrefs === 'function') persistStudioPrefs();
+            if (typeof renderStudioUI === 'function') renderStudioUI();
+          });
+        }
+
         if (paramQ) {
           dom.topicInput.value = paramQ;
           syncClearButton();
@@ -4932,6 +5699,7 @@ REQUIRED JSON SHAPE:
           btn.addEventListener('click', () => {
             state.depth = btn.dataset.depth;
             document.querySelectorAll('.depth-btn').forEach(b => b.classList.toggle('active-cyan', b === btn));
+            if (typeof updateStudioMeta === 'function') updateStudioMeta();
           });
         });
 
@@ -4994,7 +5762,10 @@ REQUIRED JSON SHAPE:
             ? (window.location.origin + window.location.pathname)
             : 'https://tudastarai-lac.vercel.app/';
           const depthParam = (state.depth === 'deep' || state.depth === 'pro') ? 'pro' : 'detailed';
-          const shareUrl = `${baseOrigin}?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(state.outputLang)}&depth=${encodeURIComponent(depthParam)}`;
+          const REG = window.TUDASTER_MODULES;
+          const mParam = REG && typeof REG.encodeModulesMask === 'function' ? REG.encodeModulesMask(state.selectedModules) : '';
+          const st = state.style || {};
+          const shareUrl = `${baseOrigin}?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(state.outputLang)}&depth=${encodeURIComponent(depthParam)}${mParam ? `&m=${encodeURIComponent(mParam)}` : ''}${st.tone ? `&tone=${encodeURIComponent(st.tone)}` : ''}${st.strictness ? `&strict=${encodeURIComponent(st.strictness)}` : ''}${st.region ? `&reg=${encodeURIComponent(st.region)}` : ''}`;
 
           let copied = false;
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
