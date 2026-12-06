@@ -901,10 +901,10 @@ async function callGeminiAttempt({ apiKey, model, prompt, useGoogleSearch, jsonM
         }
 
         const isRateLimit = resp.status === 429;
-        const isTransient = isRateLimit || resp.status === 500 || resp.status === 502 || resp.status === 503;
+        const isTransient = resp.status === 500 || resp.status === 502 || resp.status === 503;
 
-        if (isTransient && tryIdx === 0 && deadlineMs - Date.now() > 14000) {
-          await new Promise((r) => setTimeout(r, 850));
+        if (isTransient && tryIdx === 0 && deadlineMs - Date.now() > 18000) {
+          await new Promise((r) => setTimeout(r, 700));
           continue;
         }
 
@@ -1035,16 +1035,14 @@ export default async function handler(req, res) {
   const deadlineMs = startedAt + TOTAL_BUDGET_MS;
   const prompt = buildResearchPrompt(cleanTopic, language, depth);
 
-  // 4-step resilient execution chain (active Gemini 3.5/3.x models with grounding + JSON fallbacks)
+  // 3-tier resilient execution chain (active Gemini 3.5/3.x models with grounding + JSON fallbacks)
   const tiers = [
-    { model: 'gemini-3.5-flash', useGoogleSearch: true, jsonMode: false, timeoutMs: 24000 },
-    { model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 24000 },
-    { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: 18000 },
-    { model: 'gemini-3-flash-preview', useGoogleSearch: false, jsonMode: true, timeoutMs: 15000 }
+    { model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 25000 },
+    { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: 30000 },
+    { model: 'gemini-3-flash-preview', useGoogleSearch: false, jsonMode: true, timeoutMs: 22000 }
   ];
 
   let lastErr = null;
-  const tierErrors = [];
   for (const tier of tiers) {
     if (deadlineMs - Date.now() < 4000) break;
     try {
@@ -1080,7 +1078,6 @@ export default async function handler(req, res) {
     } catch (err) {
       const safeErrMsg = String(err?.message || 'Unknown error').replace(/key=[^&\s]+/gi, 'key=***');
       console.error(`[TudasTer][tier:${tier.model}]`, err?.code || 'ERR', safeErrMsg);
-      tierErrors.push({ model: tier.model, grounded: tier.useGoogleSearch, code: err?.code || 'ERR', detail: safeErrMsg });
       if (err instanceof UpstreamError && err.authFailure) {
         return res.status(err.status).json({
           ok: false,
@@ -1104,7 +1101,6 @@ export default async function handler(req, res) {
   return res.status(finalStatus).json({
     ok: false,
     code: finalCode,
-    error: finalMsg,
-    tierErrors
+    error: finalMsg
   });
 }
