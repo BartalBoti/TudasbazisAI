@@ -27,7 +27,7 @@ export default function handler(req, res) {
     ok: true,
     service: 'TudasTer AI API',
     hasServerKey: Boolean(serverKey && serverKey.length > 10),
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
     timestamp: new Date().toISOString()
   });
 }

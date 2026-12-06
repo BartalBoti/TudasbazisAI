@@ -2847,11 +2847,10 @@
 
       // Automatikus modell-lánc: először Canvas/újabb modellek, majd stabil fallbackek
       const MODEL_CANDIDATES = [
-        { model: 'gemini-2.5-flash-preview-09-2025', jsonMode: true },
+        { model: 'gemini-3.5-flash-lite', jsonMode: true },
+        { model: 'gemini-3.5-flash', jsonMode: true },
         { model: 'gemini-3-flash-preview', jsonMode: true },
-        { model: 'gemini-2.5-flash', jsonMode: true },
-        { model: 'gemini-3-flash-preview', jsonMode: false },
-        { model: 'gemini-2.5-flash', jsonMode: false }
+        { model: 'gemini-3.5-flash-lite', jsonMode: false }
       ];
 
       const state = {
@@ -2868,7 +2867,7 @@
           checked: false,
           ok: false,
           hasServerKey: false,
-          defaultModel: 'gemini-2.5-flash'
+          defaultModel: 'gemini-3.5-flash-lite'
         }
       };
 
@@ -4007,7 +4006,7 @@ REQUIRED JSON SHAPE:
             modeBadge.textContent = 'Élő AI • Valós webes forrásokkal';
           } else {
             const sec = m.durationMs ? (m.durationMs / 1000).toFixed(1) + ' mp' : '';
-            const modelTxt = m.modelUsed || 'gemini-2.5-flash';
+            const modelTxt = m.modelUsed || 'gemini-3.5-flash-lite';
             modeBadge.textContent = 'Élő AI • ' + modelTxt + (sec ? ' • ' + sec : '');
           }
           modeBadge.classList.remove('hidden');

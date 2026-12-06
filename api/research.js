@@ -1035,11 +1035,12 @@ export default async function handler(req, res) {
   const deadlineMs = startedAt + TOTAL_BUDGET_MS;
   const prompt = buildResearchPrompt(cleanTopic, language, depth);
 
-  // 3-tier resilient execution chain
+  // 4-step resilient execution chain (active Gemini 3.5/3.x models with grounding + JSON fallbacks)
   const tiers = [
-    { model: 'gemini-2.5-flash', useGoogleSearch: true, jsonMode: false, timeoutMs: 28000 },
-    { model: 'gemini-2.5-flash', useGoogleSearch: false, jsonMode: true, timeoutMs: 22000 },
-    { model: 'gemini-2.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: 16000 }
+    { model: 'gemini-3.5-flash', useGoogleSearch: true, jsonMode: false, timeoutMs: 24000 },
+    { model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 24000 },
+    { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: 18000 },
+    { model: 'gemini-3-flash-preview', useGoogleSearch: false, jsonMode: true, timeoutMs: 15000 }
   ];
 
   let lastErr = null;
