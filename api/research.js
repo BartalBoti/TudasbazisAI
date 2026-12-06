@@ -1,27 +1,36 @@
 /**
  * POST /api/research
- * TudásTér AI — Deep Research Engine v2
+ * TudásTér AI — Deep Research Engine v3 (Live Scientific Grounding + Cache + Circuit Breaker)
  * Zero-dependency Vercel Serverless Function (Node 20+ ESM + native fetch)
- * Features: sliding-window IP rate limiting, 3-tier resilient Gemini fallback,
- * Google Search grounding extraction, YouTube ID detection, JSON repair, and strict normalization.
+ * Grounding providers: OpenAlex + PubMed (NCBI E-utilities) + Wikipedia + optional Gemini Search
  */
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TOTAL_BUDGET_MS = 56000;
+const TOTAL_BUDGET_MS = 57000;
+const EVIDENCE_BUDGET_MS = 3500;
+const GROUNDING_COOLDOWN_MS = 15 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 40;
+const POLITE_USER_AGENT = 'TudasTerAI/1.0 (https://tudastarai-lac.vercel.app)';
 
-// Sliding-window in-memory rate limiter (12 requests per 10 minutes per client IP for server-key requests)
+// Sliding-window in-memory rate limiter (12 requests per 10 minutes per IP for server-key requests)
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 12;
 const ipRequestLog = new Map();
 
+// In-memory response cache & Gemini Search grounding circuit breaker
+const reportCache = new Map();
+let geminiSearchCooldownUntil = 0;
+
 class UpstreamError extends Error {
-  constructor(message, { status = 502, code = 'UPSTREAM_ERROR', retryable = false, authFailure = false } = {}) {
+  constructor(message, { status = 502, code = 'UPSTREAM_ERROR', retryable = false, authFailure = false, rateLimited = false } = {}) {
     super(message);
     this.name = 'UpstreamError';
     this.status = status;
     this.code = code;
     this.retryable = retryable;
     this.authFailure = authFailure;
+    this.rateLimited = rateLimited;
   }
 }
 
@@ -41,7 +50,6 @@ function checkRateLimit(ip) {
   const now = Date.now();
   const cutoff = now - RATE_LIMIT_WINDOW_MS;
 
-  // Opportunistic cleanup to prevent unbounded growth
   if (ipRequestLog.size > 500) {
     for (const [k, timestamps] of ipRequestLog.entries()) {
       const fresh = timestamps.filter((t) => t > cutoff);
@@ -61,6 +69,27 @@ function checkRateLimit(ip) {
   existing.push(now);
   ipRequestLog.set(ip, existing);
   return { allowed: true, retryAfterSec: 0 };
+}
+
+function getCachedReport(cacheKey) {
+  const entry = reportCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    reportCache.delete(cacheKey);
+    return null;
+  }
+  return entry;
+}
+
+function setCachedReport(cacheKey, payload) {
+  if (reportCache.size >= CACHE_MAX_ENTRIES) {
+    const oldestKey = reportCache.keys().next().value;
+    if (oldestKey !== undefined) reportCache.delete(oldestKey);
+  }
+  reportCache.set(cacheKey, {
+    ...payload,
+    expiresAt: Date.now() + CACHE_TTL_MS
+  });
 }
 
 /**
@@ -136,7 +165,6 @@ function deriveCleanDomain(uri, title) {
     host = '';
   }
 
-  // Never surface Google's internal grounding redirect hostname as the displayed domain
   if (!host || host.includes('vertexaisearch.cloud.google.com')) {
     const t = String(title || '').trim();
     const domainMatch = t.match(/\b([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i);
@@ -148,6 +176,308 @@ function deriveCleanDomain(uri, title) {
   }
 
   return host;
+}
+
+function stripHtmlTags(str) {
+  return String(str || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs, headers = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(400, timeoutMs));
+  try {
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': POLITE_USER_AGENT,
+        ...headers
+      },
+      signal: controller.signal
+    });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Drop internet slang modifiers so academic APIs (OpenAlex/PubMed) find real peer-reviewed literature.
+ */
+function buildCleanedAcademicQuery(topic) {
+  const slangStopWords = new Set([
+    'ascending',
+    'ascend',
+    'looksmax',
+    'looksmaxxing',
+    'softmaxxing',
+    'hardmaxxing',
+    'squintmaxxing',
+    'hack',
+    'hacks',
+    'tiktok',
+    'viral',
+    'trend',
+    'trends',
+    'tips',
+    'glow',
+    'glowup',
+    'guide',
+    'tenyek',
+    'tények',
+    'mitoszok',
+    'mítoszok'
+  ]);
+
+  const tokens = sanitizeTopic(topic)
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !slangStopWords.has(w.toLowerCase().replace(/[^a-záéíóöőúüű0-9-]/gi, '')));
+
+  if (tokens.length === 0) return '';
+  const base = tokens.join(' ');
+  if (/^eye area$/i.test(base)) {
+    return 'periorbital eye area aesthetics';
+  }
+  return base;
+}
+
+/**
+ * 1) OpenAlex Academic Works API (free, no key)
+ */
+async function fetchOpenAlexSources(query, timeoutMs, isEn) {
+  const url =
+    `https://api.openalex.org/works?search=${encodeURIComponent(query)}` +
+    '&per-page=4&sort=relevance_score:desc&select=id,doi,title,publication_year,cited_by_count,primary_location,open_access';
+  const data = await fetchJsonWithTimeout(url, timeoutMs);
+  const works = Array.isArray(data?.results) ? data.results : [];
+
+  const results = [];
+  for (const w of works) {
+    const title = typeof w?.title === 'string' ? w.title.trim() : '';
+    if (!title) continue;
+
+    let workUrl = w?.open_access?.oa_url || w?.primary_location?.landing_page_url || w?.doi || '';
+    if (workUrl && !/^https?:\/\//i.test(workUrl)) {
+      workUrl = workUrl.startsWith('10.') ? `https://doi.org/${workUrl}` : '';
+    }
+    if (!isValidHttpUrl(workUrl) && isValidHttpUrl(w?.id)) {
+      workUrl = w.id;
+    }
+    if (!isValidHttpUrl(workUrl)) continue;
+
+    const year = Number.isFinite(Number(w?.publication_year)) ? Number(w.publication_year) : null;
+    const citations = Number.isFinite(Number(w?.cited_by_count)) ? Number(w.cited_by_count) : null;
+    const publisher = String(w?.primary_location?.source?.display_name || 'OpenAlex').trim();
+    const domain = deriveCleanDomain(workUrl, publisher);
+
+    results.push({
+      title,
+      publication: publisher,
+      publisher,
+      domain,
+      year,
+      citations,
+      provider: 'OpenAlex',
+      category: 'Akadémiai / OpenAlex',
+      whyCredible: isEn
+        ? `Indexed peer-reviewed academic work${year ? ` (${year})` : ''}${citations ? ` with ${citations} citations` : ''}.`
+        : `Valós, OpenAlex-ben indexelt tudományos publikáció${year ? ` (${year})` : ''}${citations ? `, ${citations} hivatkozással` : ''}.`,
+      summary: isEn
+        ? `Published in ${publisher}${year ? ` (${year})` : ''}. Direct academic reference retrieved live.`
+        : `Megjelenés: ${publisher}${year ? ` (${year})` : ''}. Élő adatbázis-lekérdezéssel azonosított szakirodalmi forrás.`,
+      urlType: 'web',
+      url: workUrl.trim(),
+      verified: true,
+      searchQuery: title
+    });
+  }
+  return results;
+}
+
+/**
+ * 2) PubMed / NCBI E-utilities API (free, no key)
+ */
+async function fetchPubMedSources(query, timeoutMs, isEn) {
+  const started = Date.now();
+  const searchUrl =
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encodeURIComponent(query)}` +
+    '&retmax=3&sort=relevance&retmode=json';
+  const searchData = await fetchJsonWithTimeout(searchUrl, Math.min(1300, timeoutMs));
+  const ids = Array.isArray(searchData?.esearchresult?.idlist) ? searchData.esearchresult.idlist.slice(0, 3) : [];
+  if (ids.length === 0) return [];
+
+  const remaining = timeoutMs - (Date.now() - started);
+  if (remaining < 400) return [];
+
+  const summaryUrl =
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${encodeURIComponent(ids.join(','))}&retmode=json`;
+  const summaryData = await fetchJsonWithTimeout(summaryUrl, remaining);
+  const resultMap = summaryData?.result;
+  if (!resultMap || typeof resultMap !== 'object') return [];
+
+  const results = [];
+  for (const pmid of ids) {
+    const item = resultMap[pmid];
+    if (!item || typeof item !== 'object') continue;
+    const rawTitle = typeof item.title === 'string' ? stripHtmlTags(item.title).replace(/\.$/, '').trim() : '';
+    if (!rawTitle) continue;
+
+    const yearMatch = String(item.pubdate || item.epubdate || '').match(/\b(19|20)\d{2}\b/);
+    const year = yearMatch ? Number(yearMatch[0]) : null;
+    const publisher = String(item.fulljournalname || item.source || 'PubMed / NIH').trim();
+    const url = `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pmid)}/`;
+
+    results.push({
+      title: rawTitle,
+      publication: publisher,
+      publisher,
+      domain: 'pubmed.ncbi.nlm.nih.gov',
+      year,
+      citations: null,
+      provider: 'PubMed',
+      category: 'Tudományos / PubMed',
+      whyCredible: isEn
+        ? `Peer-reviewed biomedical record indexed in PubMed/NIH (PMID: ${pmid}${year ? `, ${year}` : ''}).`
+        : `Lektorált orvos- és élettudományi publikáció a PubMed/NIH adatbázisban (PMID: ${pmid}${year ? `, ${year}` : ''}).`,
+      summary: isEn
+        ? `Journal: ${publisher}${year ? ` (${year})` : ''}. Direct PubMed abstract and citation link.`
+        : `Folyóirat: ${publisher}${year ? ` (${year})` : ''}. Közvetlen PubMed-rekord az élő kutatási lekérdezésből.`,
+      urlType: 'pubmed',
+      url,
+      verified: true,
+      searchQuery: rawTitle
+    });
+  }
+  return results;
+}
+
+/**
+ * 3) Wikipedia MediaWiki Search API (free, no key)
+ */
+async function fetchWikipediaSources(query, langCode, limit, timeoutMs, isEn) {
+  const url =
+    `https://${langCode}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}` +
+    `&srlimit=${limit}&utf8=1&format=json`;
+  const data = await fetchJsonWithTimeout(url, timeoutMs);
+  const items = Array.isArray(data?.query?.search) ? data.query.search : [];
+
+  const results = [];
+  for (const item of items) {
+    const title = typeof item?.title === 'string' ? item.title.trim() : '';
+    if (!title) continue;
+    const snippet = stripHtmlTags(item?.snippet || '');
+    const pageUrl = `https://${langCode}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+    const publisher = `Wikipedia (${langCode.toUpperCase()})`;
+
+    results.push({
+      title,
+      publication: publisher,
+      publisher,
+      domain: `${langCode}.wikipedia.org`,
+      year: null,
+      citations: null,
+      provider: 'Wikipedia',
+      category: 'Enciklopédia / Wikipedia',
+      whyCredible: isEn
+        ? 'Live encyclopedic overview retrieved from Wikipedia with cited references.'
+        : 'Élő enciklopédikus összefoglaló és fogalmi háttér a Wikipédiáról.',
+      summary: snippet
+        ? `${snippet.slice(0, 210)}${snippet.length > 210 ? '...' : ''}`
+        : isEn
+          ? `Encyclopedic reference article on ${title}.`
+          : `Enciklopédikus összefoglaló szócikk: ${title}.`,
+      urlType: 'wikipedia',
+      url: pageUrl,
+      verified: true,
+      searchQuery: title
+    });
+  }
+  return results;
+}
+
+/**
+ * Run parallel keyless Live Evidence Grounding (OpenAlex + PubMed + Wikipedia) within <= 3.5s budget.
+ */
+async function gatherLiveEvidence(topic, language) {
+  const started = Date.now();
+  const deadline = started + EVIDENCE_BUDGET_MS;
+  const isEn = language === 'en';
+  const pass1Timeout = 2000;
+
+  const tasks = [
+    fetchOpenAlexSources(topic, pass1Timeout, isEn),
+    fetchPubMedSources(topic, pass1Timeout, isEn),
+    fetchWikipediaSources(topic, 'en', 2, pass1Timeout, isEn)
+  ];
+  if (language === 'hu') {
+    tasks.push(fetchWikipediaSources(topic, 'hu', 1, pass1Timeout, isEn));
+  }
+
+  const settled = await Promise.allSettled(tasks);
+  let openAlex = settled[0]?.status === 'fulfilled' ? settled[0].value : [];
+  let pubMed = settled[1]?.status === 'fulfilled' ? settled[1].value : [];
+  const wikiEn = settled[2]?.status === 'fulfilled' ? settled[2].value : [];
+  const wikiHu = settled[3]?.status === 'fulfilled' ? settled[3].value : [];
+
+  // Smart fallback for slang/niche queries when both academic sources returned 0 hits
+  const wordCount = topic.split(/\s+/).filter(Boolean).length;
+  const remaining = deadline - Date.now();
+  if (openAlex.length === 0 && pubMed.length === 0 && wordCount >= 3 && remaining > 750) {
+    const cleaned = buildCleanedAcademicQuery(topic);
+    if (cleaned && cleaned.toLowerCase() !== topic.toLowerCase()) {
+      const pass2Timeout = Math.min(1400, remaining - 50);
+      const retrySettled = await Promise.allSettled([
+        fetchOpenAlexSources(cleaned, pass2Timeout, isEn),
+        fetchPubMedSources(cleaned, pass2Timeout, isEn),
+        wikiEn.length === 0 ? fetchWikipediaSources(cleaned, 'en', 2, pass2Timeout, isEn) : Promise.resolve([])
+      ]);
+      if (retrySettled[0]?.status === 'fulfilled') openAlex = retrySettled[0].value;
+      if (retrySettled[1]?.status === 'fulfilled') pubMed = retrySettled[1].value;
+      if (retrySettled[2]?.status === 'fulfilled' && retrySettled[2].value.length > 0) {
+        wikiEn.push(...retrySettled[2].value);
+      }
+    }
+  }
+
+  // Interleave PubMed & OpenAlex first, then Wikipedia
+  const combined = [];
+  const maxSci = Math.max(pubMed.length, openAlex.length);
+  for (let i = 0; i < maxSci; i++) {
+    if (pubMed[i]) combined.push(pubMed[i]);
+    if (openAlex[i]) combined.push(openAlex[i]);
+  }
+  combined.push(...wikiHu, ...wikiEn);
+
+  // Deduplicate by URL and normalized title
+  const deduped = [];
+  const seen = new Set();
+  for (const src of combined) {
+    const uKey = 'u:' + src.url.toLowerCase();
+    const tKey = 't:' + src.title.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (seen.has(uKey) || seen.has(tKey)) continue;
+    seen.add(uKey);
+    seen.add(tKey);
+    deduped.push(src);
+    if (deduped.length >= 8) break;
+  }
+
+  const providers = [...new Set(deduped.map((s) => s.provider).filter(Boolean))];
+  return {
+    sources: deduped,
+    providers,
+    durationMs: Date.now() - started
+  };
 }
 
 /**
@@ -182,9 +512,9 @@ function safeParseJson(rawText) {
 }
 
 /**
- * Build Deep Research Engine v2 prompt tailored to language and depth ("detailed" | "pro").
+ * Build Deep Research prompt enriched with live retrieved academic/web evidence.
  */
-function buildResearchPrompt(topic, language, depth) {
+function buildResearchPrompt(topic, language, depth, liveEvidenceSources = []) {
   let langRule =
     'Write ALL human-readable text in natural, eloquent, publication-grade HUNGARIAN (Magyar), even if the topic is in English or another language (keep well-known international scientific/technical terms in parentheses where helpful).';
   if (language === 'en') {
@@ -195,22 +525,35 @@ function buildResearchPrompt(topic, language, depth) {
 
   const depthRule =
     depth === 'pro'
-      ? 'DEEP PRO MODE: Deliver an exhaustive, expert-grade deep dive: 6-7 deepDiveChapters (each with 3 dense, mechanistic paragraphs citing specific study types/biological or technical mechanisms + 2-3 highlights), 6-8 impactFactors, 4 chronological roadmap phases, 5-6 factVsMyth cards, 6-8 videos balanced across TikTok and YouTube, 7-10 authoritative sources, 4-5 crisp tldr bullets, and 4-5 followUpTopics.'
-      : 'DETAILED MODE: Deliver comprehensive, high-signal analysis (zero generic fluff): 4-5 deepDiveChapters (each with 2-3 rich paragraphs + 2 highlights), 4-5 impactFactors, 3 roadmap phases, 4-5 factVsMyth cards, 4-6 videos balanced across TikTok and YouTube, 5-6 diverse authoritative sources, 3-5 crisp tldr bullets, and 4-5 followUpTopics.';
+      ? 'DEEP PRO MODE: Deliver an exhaustive, expert-grade synthesis with rich biological/technical mechanisms: 6-7 deepDiveChapters (each with 3 dense paragraphs + 2-3 highlights), 6-8 impactFactors, 4 chronological roadmap phases, 5-6 factVsMyth cards, EXACTLY 8 videos (4 tiktok, 4 youtube), 6-8 additional authoritative sources, 4-5 crisp tldr bullets, and 4-5 followUpTopics.'
+      : 'DETAILED MODE: Deliver thorough, high-signal analysis (zero generic fluff): 4-5 deepDiveChapters (each with 2-3 rich paragraphs + 2 highlights), 5-6 impactFactors, 3 roadmap phases, 4-5 factVsMyth cards, EXACTLY 6 videos (3 tiktok, 3 youtube), 5-6 authoritative sources, 3-5 crisp tldr bullets, and 4-5 followUpTopics.';
 
-  return `You are TudásTér AI (Deep Research Engine v2), an elite science communicator, evidence-synthesis researcher, and infographic designer.
+  const evidenceBlock =
+    liveEvidenceSources.length > 0
+      ? `\n<LIVE_EVIDENCE>\nIncorporate and reference these real retrieved studies/articles where relevant (do NOT fabricate study claims beyond what is established):\n` +
+        liveEvidenceSources
+          .slice(0, 6)
+          .map(
+            (s, i) =>
+              `[${i + 1}] (${s.provider}${s.year ? `, ${s.year}` : ''}${s.citations ? `, ${s.citations} citations` : ''}) "${s.title}" — ${s.publisher} | ${s.summary}`
+          )
+          .join('\n') +
+        '\n</LIVE_EVIDENCE>\n'
+      : '';
+
+  return `You are TudásTér AI (Deep Research Engine v3), an elite science communicator, evidence-synthesis researcher, and infographic designer.
 Analyze the following topic with exceptional rigor, clarity, and objectivity: "${topic}"
-
+${evidenceBlock}
 RESEARCH & GROUNDING MANDATE:
 1. ${langRule}
 2. ${depthRule}
-3. Ground your analysis across peer-reviewed and authoritative domains (PubMed, NIH, Cochrane, systematic reviews, official clinical/technical documentation) AND accurately contrast scientific consensus against current TikTok/YouTube/Reddit social-media hype.
+3. Ground your analysis in peer-reviewed evidence and clearly separate clinical/scientific consensus from TikTok/YouTube/Reddit social-media hype or unsafe trends.
 4. "tldr": Provide 3-5 punchy, high-signal executive takeaways summarizing the bottom line immediately.
-5. "safetyNote": Populate ONLY if the topic involves health, medical, cosmetic/body modification, nutrition, supplements, finance, or legal risks — give a calm, objective, evidence-based caution without sounding preachy. Set strictly to null for neutral topics (e.g., history, coding, physics, productivity).
-6. "followUpTopics": Provide 4-5 specific, high-value follow-up research queries in the output language so the user can explore deeper subtopics in one click.
+5. "safetyNote": Populate ONLY if the topic involves health, medical, cosmetic/body modification, nutrition, supplements, finance, or legal risks — give a calm, objective, evidence-based caution. Set strictly to null for neutral topics (history, coding, physics, etc.).
+6. "followUpTopics": Provide 4-5 specific, high-value follow-up research queries in the output language.
 7. Use **bold** sparingly inside executiveSummary and chapter paragraphs to emphasize key concepts.
-8. VIDEOS: Never fabricate fake watch URLs or fake 11-char YouTube IDs! Always provide a realistic, high-precision "searchQuery" (prefer clear English search terms for global topics, or Hungarian for local topics) so the app opens accurate TikTok/YouTube search results.
-9. SOURCES: Reference genuine scientific journals, PubMed topics, Google Scholar reviews, reputable medical/professional portals, or major communities. Set "urlType" to one of: "pubmed", "scholar", "wikipedia", "reddit", or "web", with an accurate "searchQuery".
+8. VIDEOS: Never fabricate fake watch URLs or fake YouTube IDs! Provide exact, angle-specific "searchQuery" strings (e.g., dermatologist critique, clinical breakdown, step-by-step protocol, myth busting) balanced across TikTok and YouTube.
+9. SOURCES: Reference genuine scientific journals, PubMed topics, Google Scholar reviews, or reputable portals with "urlType": "pubmed" | "scholar" | "wikipedia" | "reddit" | "web" and an accurate "searchQuery".
 10. Return ONLY a single valid JSON object. No markdown fences, no commentary before or after the JSON.
 
 REQUIRED JSON SHAPE:
@@ -219,12 +562,8 @@ REQUIRED JSON SHAPE:
   "category": "Short domain label",
   "readingTimeMinutes": 8,
   "verdictBadge": "Short overall verdict (e.g., Vegyes tudományos háttér / Nagy hype)",
-  "tldr": [
-    "Crisp executive takeaway 1",
-    "Crisp executive takeaway 2",
-    "Crisp executive takeaway 3"
-  ],
-  "safetyNote": "Calm evidence-based caution if health/medical/cosmetic/finance/legal risk applies, otherwise null",
+  "tldr": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],
+  "safetyNote": "Calm evidence-based caution if risk applies, otherwise null",
   "credibility": {
     "scientificBase": 0-100,
     "expertConsensus": 0-100,
@@ -311,9 +650,9 @@ REQUIRED JSON SHAPE:
 }
 
 /**
- * Extract grounded sources, verified YouTube/TikTok videos, and webSearchQueries from groundingMetadata.
+ * Extract grounded sources, verified YouTube/TikTok videos, and webSearchQueries from Gemini groundingMetadata.
  */
-function extractGroundingData(geminiResponse, language) {
+function extractGeminiGroundingData(geminiResponse, language) {
   const gm = geminiResponse?.candidates?.[0]?.groundingMetadata;
   const chunks = Array.isArray(gm?.groundingChunks) ? gm.groundingChunks : [];
   const rawQueries = Array.isArray(gm?.webSearchQueries) ? gm.webSearchQueries : [];
@@ -337,10 +676,8 @@ function extractGroundingData(geminiResponse, language) {
     const rawTitle = typeof web.title === 'string' && web.title.trim() ? web.title.trim() : '';
     const domain = deriveCleanDomain(uri, rawTitle);
     const title = rawTitle || domain || 'Web Source';
-
     const combined = (uri + ' ' + rawTitle).toLowerCase();
 
-    // Check if chunk points to a genuine YouTube or TikTok URL
     const ytId = extractYouTubeId(uri);
     const isRealTikTok = /tiktok\.com\/@[^/]+\/video\/\d+/i.test(uri);
 
@@ -402,7 +739,11 @@ function extractGroundingData(geminiResponse, language) {
     groundedSources.push({
       title,
       publication: domain,
+      publisher: domain,
       domain,
+      year: null,
+      citations: null,
+      provider: 'Web',
       category,
       whyCredible: isEn
         ? 'Live web citation verified via Google Search grounding during synthesis.'
@@ -416,7 +757,7 @@ function extractGroundingData(geminiResponse, language) {
       searchQuery: rawTitle || domain
     });
 
-    if (groundedSources.length >= 8) break;
+    if (groundedSources.length >= 6) break;
   }
 
   return { groundedSources, groundedVideos, webSearchQueries };
@@ -431,9 +772,78 @@ function buildGuaranteedVideoSearchUrl(platform, searchQuery) {
 }
 
 /**
+ * Deterministic fallback video cards so every report has 6+ rich TikTok & YouTube cards.
+ */
+function buildFallbackVideos(safeTopic, impactFactors, isEn) {
+  const topFactor = impactFactors?.[0]?.name || safeTopic;
+  return [
+    {
+      platform: 'tiktok',
+      title: isEn ? `${safeTopic}: Expert Fact Check` : `${safeTopic} — Szakértői tényellenőrzés`,
+      creatorOrAngle: isEn ? 'Expert critique • 60 sec' : 'Szakértői kritika • 60 mp',
+      description: isEn
+        ? `Short specialist breakdowns separating real evidence from viral claims about ${safeTopic}.`
+        : `Rövid szakértői videók, amelyek elválasztják a tudományos tényeket a virális állításoktól.`,
+      searchQuery: `${safeTopic} expert fact check science`,
+      tags: ['fact-check', 'expert', 'tiktok']
+    },
+    {
+      platform: 'youtube',
+      title: isEn ? `${safeTopic}: Complete Science Breakdown` : `${safeTopic} — Teljes tudományos elemzés`,
+      creatorOrAngle: isEn ? 'Research deep dive • 12 min' : 'Tudományos mélyelemzés • 12 perc',
+      description: isEn
+        ? `Long-form evidence review covering mechanisms, clinical data, and practical outcomes.`
+        : `Átfogó, kutatási adatokkal alátámasztott videós elemzés a működési mechanizmusról.`,
+      searchQuery: `${safeTopic} science explained clinical evidence`,
+      tags: ['science', 'research', 'youtube']
+    },
+    {
+      platform: 'tiktok',
+      title: isEn ? `${topFactor}: What Actually Works?` : `${topFactor} — Mi működik valójában?`,
+      creatorOrAngle: isEn ? 'Practical breakdown • 45 sec' : 'Gyakorlati bemutató • 45 mp',
+      description: isEn
+        ? `Quick visual summary comparing effective methods vs. overrated online hacks.`
+        : `Gyors vizuális összehasonlítás a működő módszerekről és a túlzó trendekről.`,
+      searchQuery: `${safeTopic} myth vs reality practical guide`,
+      tags: ['gyakorlat', 'mítoszok', 'tiktok']
+    },
+    {
+      platform: 'youtube',
+      title: isEn ? `${safeTopic}: Step-by-Step Protocol & Risks` : `${safeTopic} — Lépésről lépésre protokoll és kockázatok`,
+      creatorOrAngle: isEn ? 'Practical protocol • 10–15 min' : 'Gyakorlati útmutató • 10–15 perc',
+      description: isEn
+        ? `Detailed walkthrough of safe implementation steps, timelines, and common pitfalls.`
+        : `Részletes gyakorlati útmutató a biztonságos alkalmazásról és a kerülendő hibákról.`,
+      searchQuery: `${safeTopic} complete guide risks safety protocol`,
+      tags: ['protokoll', 'biztonság', 'youtube']
+    },
+    {
+      platform: 'tiktok',
+      title: isEn ? `Common Myths About ${safeTopic}` : `Leggyakoribb tévhitek: ${safeTopic}`,
+      creatorOrAngle: isEn ? 'Myth busting • 60 sec' : 'Tévhit-oszlatás • 60 mp',
+      description: isEn
+        ? `Rapid debunking of misleading viral claims circulating on social media.`
+        : `A közösségi médiában terjedő félrevezető állítások gyors cáfolata.`,
+      searchQuery: `${safeTopic} myths debunked`,
+      tags: ['tévhit', 'elemzés', 'tiktok']
+    },
+    {
+      platform: 'youtube',
+      title: isEn ? `Systematic Review & Meta-Analysis: ${safeTopic}` : `Klinikai kutatások és tanulmányok: ${safeTopic}`,
+      creatorOrAngle: isEn ? 'Literature review • 15 min' : 'Szakirodalmi áttekintés • 15 perc',
+      description: isEn
+        ? `Objective breakdown of peer-reviewed trials and what future studies still need to confirm.`
+        : `Lektorált tanulmányok és szakirodalmi eredmények objektív feldolgozása.`,
+      searchQuery: `${safeTopic} systematic review meta analysis explained`,
+      tags: ['tanulmányok', 'bizonyíték', 'youtube']
+    }
+  ];
+}
+
+/**
  * Normalize and repair any Gemini report JSON so every field expected by index.html is guaranteed present.
  */
-function normalizeReport(rawData, topic, language, grounding = {}) {
+function normalizeReport(rawData, topic, language, grounding = {}, depth = 'detailed') {
   const d = rawData && typeof rawData === 'object' ? rawData : {};
   const safeTopic = sanitizeTopic(d.originalQuery || topic || d.topicTitle) || topic;
   const isEn = language === 'en';
@@ -451,7 +861,6 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
             : `Az összefoglaló sikeresen elkészült a(z) „${safeTopic}” témáról.`
         ];
 
-  // Extended field 1: tldr (3–5 punchy takeaways)
   let tldr = Array.isArray(d.tldr)
     ? d.tldr.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 5)
     : [];
@@ -459,19 +868,14 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
     tldr = execArr.slice(0, 3).map((p) => p.replace(/\*\*/g, '').slice(0, 220));
   }
 
-  // Extended field 2: safetyNote (string or null)
   let safetyNote = null;
   if (typeof d.safetyNote === 'string') {
     const trimmedSafety = d.safetyNote.trim();
-    if (
-      trimmedSafety &&
-      !/^(null|none|n\/a|nem releváns|nincs)$/i.test(trimmedSafety)
-    ) {
+    if (trimmedSafety && !/^(null|none|n\/a|nem releváns|nincs)$/i.test(trimmedSafety)) {
       safetyNote = trimmedSafety;
     }
   }
 
-  // Extended field 3: followUpTopics (4–5 strings)
   let followUpTopics = Array.isArray(d.followUpTopics)
     ? d.followUpTopics.map((t) => sanitizeTopic(String(t || ''))).filter(Boolean).slice(0, 5)
     : [];
@@ -651,34 +1055,12 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
     badge: String(m?.badge || (isEn ? 'Myth' : 'Tévhit'))
   }));
 
-  // Videos: merge genuine grounded videos first, then AI search-backed video items
-  const rawVideos =
-    Array.isArray(d.videos) && d.videos.length > 0
-      ? d.videos
-      : [
-          {
-            platform: 'tiktok',
-            title: `${safeTopic} — ${isEn ? 'quick expert breakdown' : 'gyors szakértői összefoglaló'}`,
-            creatorOrAngle: isEn ? 'Expert clips • 60 sec' : 'Szakértői videók • 60 mp',
-            description: isEn
-              ? 'Short visual explanations and practical takeaways on this topic.'
-              : 'Rövid, vizuális magyarázatok és gyakorlati tippek a témában.',
-            searchQuery: `${safeTopic} expert tips explained`,
-            tags: [isEn ? 'quick-tip' : 'gyors tipp', isEn ? 'visual' : 'vizuális']
-          },
-          {
-            platform: 'youtube',
-            title: `${safeTopic} — ${isEn ? 'scientific deep dive' : 'részletes tudományos elemzés'}`,
-            creatorOrAngle: isEn ? 'Deep dive • 10–15 min' : 'Mélyelemzés • 10–15 perc',
-            description: isEn
-              ? 'Comprehensive evidence-backed video lectures on the topic.'
-              : 'Átfogó, forrásokkal alátámasztott videós előadások a témáról.',
-            searchQuery: `${safeTopic} science explained full guide`,
-            tags: [isEn ? 'deep-dive' : 'mélyelemzés', isEn ? 'science' : 'tudomány']
-          }
-        ];
+  // Videos: guarantee minimum floor (6 for detailed, 6-8 for pro) using deterministic fallbacks if needed
+  const targetMinVideos = depth === 'pro' ? 6 : 6;
+  const aiVideoInputs = Array.isArray(d.videos) ? d.videos : [];
+  const fallbackPool = buildFallbackVideos(safeTopic, impactFactors, isEn);
 
-  const aiVideos = rawVideos.map((v) => {
+  const mapAiVideo = (v) => {
     const platform = String(v?.platform || '').toLowerCase() === 'tiktok' ? 'tiktok' : 'youtube';
     const searchQuery = String(v?.searchQuery || v?.title || safeTopic).trim();
     const angle = String(v?.creatorOrAngle || v?.creatorStyle || (isEn ? 'Recommended video' : 'Ajánlott tartalom'));
@@ -693,26 +1075,30 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
       verified: false,
       tags: Array.isArray(v?.tags) ? v.tags.slice(0, 4).map(String) : []
     };
-  });
+  };
 
   const videos = [];
   const seenVideoKeys = new Set();
-  for (const gv of groundedVideos) {
-    const key = gv.youtubeId ? `yt:${gv.youtubeId}` : `url:${gv.url.toLowerCase()}`;
-    if (!seenVideoKeys.has(key)) {
-      seenVideoKeys.add(key);
-      videos.push(gv);
-    }
-  }
-  for (const av of aiVideos) {
-    const key = `s:${av.platform}:${av.title.toLowerCase().trim()}`;
-    if (!seenVideoKeys.has(key)) {
-      seenVideoKeys.add(key);
-      videos.push(av);
-    }
+
+  const pushVideoUnique = (vid) => {
+    const key = vid.youtubeId
+      ? `yt:${vid.youtubeId}`
+      : vid.verified
+        ? `url:${vid.url.toLowerCase()}`
+        : `s:${vid.platform}:${vid.title.toLowerCase().trim()}`;
+    if (seenVideoKeys.has(key)) return;
+    seenVideoKeys.add(key);
+    videos.push(vid);
+  };
+
+  for (const gv of groundedVideos) pushVideoUnique(gv);
+  for (const av of aiVideoInputs) pushVideoUnique(mapAiVideo(av));
+  for (const fv of fallbackPool) {
+    if (videos.length >= targetMinVideos) break;
+    pushVideoUnique(mapAiVideo(fv));
   }
 
-  // Sources: prioritize verified grounded sources at top, then curated/AI sources below
+  // Sources: prioritize verified live grounded sources first, then AI sources + guaranteed research hubs
   const aiSources = Array.isArray(d.sources)
     ? d.sources.map((s) => {
         const urlType = String(s?.urlType || 'web').toLowerCase();
@@ -729,7 +1115,11 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
         return {
           title: String(s?.title || (isEn ? 'Reference Source' : 'Szakmai forrás')),
           publication: String(s?.publication || (isEn ? 'Research Database' : 'Kutatási adatbázis')),
+          publisher: String(s?.publication || (isEn ? 'Research Database' : 'Kutatási adatbázis')),
           domain,
+          year: null,
+          citations: null,
+          provider: undefined,
           category: String(s?.category || (isEn ? 'Research Hub' : 'Kutatási forrás')),
           whyCredible: String(
             s?.whyCredible ||
@@ -747,7 +1137,7 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
   const seenSourceKeys = new Set();
 
   const pushSourceIfUnique = (src) => {
-    const titleKey = (src.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const titleKey = (src.title || '').toLowerCase().replace(/[^a-z0-9áéíóöőúüű]+/gi, ' ').trim();
     const urlKey = src.url ? src.url.toLowerCase().trim() : '';
     if (!titleKey && !urlKey) return;
     if ((urlKey && seenSourceKeys.has('u:' + urlKey)) || (titleKey && seenSourceKeys.has('t:' + titleKey))) {
@@ -759,41 +1149,53 @@ function normalizeReport(rawData, topic, language, grounding = {}) {
   };
 
   for (const gs of groundedSources) pushSourceIfUnique(gs);
-  for (const as of aiSources) pushSourceIfUnique(as);
+  for (const as of aiSources) {
+    if (mergedSources.length >= 10) break;
+    pushSourceIfUnique(as);
+  }
 
-  if (mergedSources.length === 0) {
-    mergedSources.push(
-      {
-        title: `${safeTopic} — PubMed`,
-        publication: 'PubMed / NIH',
-        domain: 'pubmed.ncbi.nlm.nih.gov',
-        category: 'Tudományos / PubMed',
-        whyCredible: isEn
-          ? 'International biomedical and life-sciences peer-reviewed index.'
-          : 'Nemzetközi orvosi és élettudományi kutatási adatbázis.',
-        summary: isEn
-          ? 'Direct access to peer-reviewed scientific publications related to this topic.'
-          : 'Közvetlen hozzáférés a témához kapcsolódó lektorált tudományos publikációkhoz.',
-        urlType: 'pubmed',
-        verified: false,
-        searchQuery: safeTopic
-      },
-      {
-        title: `${safeTopic} — Google Scholar`,
-        publication: 'Google Scholar',
-        domain: 'scholar.google.com',
-        category: 'Google Scholar',
-        whyCredible: isEn
-          ? 'Academic journals, systematic reviews, and citation metrics.'
-          : 'Tudományos folyóiratok és egyetemi publikációk gyűjtőhelye.',
-        summary: isEn
-          ? 'Broad index of academic papers, meta-analyses, and university studies.'
-          : 'Széles körű akadémiai cikkek, összefoglaló tanulmányok és idézettségi adatok.',
-        urlType: 'scholar',
-        verified: false,
-        searchQuery: safeTopic
-      }
-    );
+  // Ensure at least 5 sources with guaranteed PubMed & Google Scholar research hubs
+  const hubFallbacks = [
+    {
+      title: `${safeTopic} — PubMed`,
+      publication: 'PubMed / NIH',
+      publisher: 'PubMed / NIH',
+      domain: 'pubmed.ncbi.nlm.nih.gov',
+      year: null,
+      citations: null,
+      category: 'Tudományos / PubMed',
+      whyCredible: isEn
+        ? 'International biomedical and life-sciences peer-reviewed index.'
+        : 'Nemzetközi orvosi és élettudományi kutatási adatbázis.',
+      summary: isEn
+        ? 'Direct access to peer-reviewed scientific publications related to this topic.'
+        : 'Közvetlen hozzáférés a témához kapcsolódó lektorált tudományos publikációkhoz.',
+      urlType: 'pubmed',
+      verified: false,
+      searchQuery: safeTopic
+    },
+    {
+      title: `${safeTopic} — Google Scholar`,
+      publication: 'Google Scholar',
+      publisher: 'Google Scholar',
+      domain: 'scholar.google.com',
+      year: null,
+      citations: null,
+      category: 'Google Scholar',
+      whyCredible: isEn
+        ? 'Academic journals, systematic reviews, and citation metrics.'
+        : 'Tudományos folyóiratok és egyetemi publikációk gyűjtőhelye.',
+      summary: isEn
+        ? 'Broad index of academic papers, meta-analyses, and university studies.'
+        : 'Széles körű akadémiai cikkek, összefoglaló tanulmányok és idézettségi adatok.',
+      urlType: 'scholar',
+      verified: false,
+      searchQuery: safeTopic
+    }
+  ];
+  for (const hf of hubFallbacks) {
+    if (mergedSources.length >= 5) break;
+    pushSourceIfUnique(hf);
   }
 
   return {
@@ -915,7 +1317,8 @@ async function callGeminiAttempt({ apiKey, model, prompt, useGoogleSearch, jsonM
           {
             status: isRateLimit ? 429 : 502,
             code: isRateLimit ? 'RATE_LIMITED' : 'UPSTREAM_HTTP_ERROR',
-            retryable: true
+            retryable: true,
+            rateLimited: isRateLimit
           }
         );
       }
@@ -1003,6 +1406,7 @@ export default async function handler(req, res) {
 
   const rawDepth = typeof body?.depth === 'string' ? body.depth.trim().toLowerCase() : 'detailed';
   const depth = rawDepth === 'pro' || rawDepth === 'deep' ? 'pro' : 'detailed';
+  const forceRefresh = Boolean(body?.forceRefresh);
 
   const serverKey = typeof process.env.GEMINI_API_KEY === 'string' ? process.env.GEMINI_API_KEY.trim() : '';
   const clientKey = typeof body?.clientApiKey === 'string' ? body.clientApiKey.trim() : '';
@@ -1017,7 +1421,25 @@ export default async function handler(req, res) {
     });
   }
 
-  // Apply sliding-window rate limit when using the shared server GEMINI_API_KEY
+  // Fast cache check (shared server-key requests only, unless forceRefresh)
+  const startedAt = Date.now();
+  const cacheKey = `${cleanTopic.toLowerCase()}|${language}|${depth}`;
+  if (!usingCustomKey && !forceRefresh) {
+    const cached = getCachedReport(cacheKey);
+    if (cached) {
+      return res.status(200).json({
+        ok: true,
+        report: cached.report,
+        meta: {
+          ...cached.meta,
+          cached: true,
+          durationMs: Date.now() - startedAt
+        }
+      });
+    }
+  }
+
+  // Sliding-window rate limit for shared server key
   if (!usingCustomKey) {
     const clientIp = getClientIp(req);
     const rate = checkRateLimit(clientIp);
@@ -1031,16 +1453,24 @@ export default async function handler(req, res) {
     }
   }
 
-  const startedAt = Date.now();
   const deadlineMs = startedAt + TOTAL_BUDGET_MS;
-  const prompt = buildResearchPrompt(cleanTopic, language, depth);
 
-  // 3-tier resilient execution chain (active Gemini 3.5/3.x models with grounding + JSON fallbacks)
-  const tiers = [
-    { model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 25000 },
-    { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: 30000 },
-    { model: 'gemini-3-flash-preview', useGoogleSearch: false, jsonMode: true, timeoutMs: 22000 }
-  ];
+  // Step 1: Parallel free keyless live evidence grounding (OpenAlex + PubMed + Wikipedia) <= 3.5s
+  const liveEvidence = await gatherLiveEvidence(cleanTopic, language);
+
+  // Step 2: Build RAG-Lite prompt & select Gemini execution tiers (respecting grounding circuit breaker)
+  const prompt = buildResearchPrompt(cleanTopic, language, depth, liveEvidence.sources);
+  const skipGeminiSearch = Date.now() < geminiSearchCooldownUntil;
+  const jsonTierTimeout = depth === 'pro' ? 38000 : 30000;
+
+  const tiers = [];
+  if (!skipGeminiSearch) {
+    tiers.push({ model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 22000 });
+  }
+  tiers.push(
+    { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: jsonTierTimeout },
+    { model: 'gemini-3-flash-preview', useGoogleSearch: false, jsonMode: true, timeoutMs: 20000 }
+  );
 
   let lastErr = null;
   for (const tier of tiers) {
@@ -1056,28 +1486,59 @@ export default async function handler(req, res) {
         deadlineMs
       });
 
-      const grounding = outcome.grounded
-        ? extractGroundingData(outcome.rawResponse, language)
+      const geminiGrounding = outcome.grounded
+        ? extractGeminiGroundingData(outcome.rawResponse, language)
         : { groundedSources: [], groundedVideos: [], webSearchQueries: [] };
 
-      const normalizedReport = normalizeReport(outcome.parsedJson, cleanTopic, language, grounding);
+      // Combine live OpenAlex/PubMed/Wikipedia sources + any Gemini grounded sources
+      const combinedGroundedSources = [...liveEvidence.sources, ...geminiGrounding.groundedSources];
+      const groundingProviders = [...liveEvidence.providers];
+      if (geminiGrounding.groundedSources.length > 0 && !groundingProviders.includes('Web')) {
+        groundingProviders.push('Web');
+      }
+
+      const normalizedReport = normalizeReport(
+        outcome.parsedJson,
+        cleanTopic,
+        language,
+        {
+          groundedSources: combinedGroundedSources,
+          groundedVideos: geminiGrounding.groundedVideos
+        },
+        depth
+      );
+
+      const verifiedSourceCount = normalizedReport.sources.filter((s) => s.verified).length;
+      const meta = {
+        modelUsed: outcome.modelUsed,
+        grounded: verifiedSourceCount > 0 || geminiGrounding.webSearchQueries.length > 0,
+        groundedSourceCount: verifiedSourceCount,
+        groundingProviders,
+        webSearchQueries: geminiGrounding.webSearchQueries,
+        cached: false,
+        depth,
+        durationMs: Date.now() - startedAt,
+        generatedAt: new Date().toISOString()
+      };
+
+      if (!usingCustomKey) {
+        setCachedReport(cacheKey, { report: normalizedReport, meta });
+      }
 
       return res.status(200).json({
         ok: true,
         report: normalizedReport,
-        meta: {
-          modelUsed: outcome.modelUsed,
-          grounded: outcome.grounded && (grounding.groundedSources.length > 0 || grounding.webSearchQueries.length > 0),
-          groundedSourceCount: grounding.groundedSources.length,
-          webSearchQueries: grounding.webSearchQueries,
-          depth,
-          durationMs: Date.now() - startedAt,
-          generatedAt: new Date().toISOString()
-        }
+        meta
       });
     } catch (err) {
       const safeErrMsg = String(err?.message || 'Unknown error').replace(/key=[^&\s]+/gi, 'key=***');
       console.error(`[TudasTer][tier:${tier.model}]`, err?.code || 'ERR', safeErrMsg);
+
+      // Activate 15-min circuit breaker if Gemini google_search hits 429/quota
+      if (tier.useGoogleSearch && (err?.rateLimited || err?.code === 'RATE_LIMITED')) {
+        geminiSearchCooldownUntil = Date.now() + GROUNDING_COOLDOWN_MS;
+      }
+
       if (err instanceof UpstreamError && err.authFailure) {
         return res.status(err.status).json({
           ok: false,

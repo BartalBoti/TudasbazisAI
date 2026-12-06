@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TudásTér AI — Mélyelemzés, Infografika & Hiteles Források</title>
+  <meta name="description" content="TudásTér AI: többnyelvű, tudományos forrásokra épülő AI mélyelemző és infografika-alkalmazás. PubMed, OpenAlex és Wikipedia alapú tényellenőrzés, közösségi média hype-szűrés és gyakorlati útiterv." />
+  <meta property="og:title" content="TudásTér AI — Hiteles Mélyelemzés, Infografika & Források" />
+  <meta property="og:description" content="Írj be bármilyen témát, és kapj ellenőrzött tudományos forrásokra épülő mélyelemzést, vizuális infografikát, tény vs. mítosz összehasonlítást és videóajánlót." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="TudásTér AI — Hiteles AI Mélyelemzés & Infografika" />
+  <meta name="twitter:description" content="Tudományos bizonyítékok vs. internetes hype — interaktív infografikával és valódi szakirodalmi forrásokkal." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23060913'/%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Cpath d='M32 14a12 12 0 0 0-7.5 21.3c1.3 1.1 2.2 2.6 2.5 4.3h10c.3-1.7 1.2-3.2 2.5-4.3A12 12 0 0 0 32 14z' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M27 45h10M29 50h6' stroke='%23a5b4fc' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   <!-- Opcionális webfont (ha nem töltődik be, a rendszerbetűtípusok azonnal átveszik a helyét) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2140,6 +2148,94 @@
       transform: translateY(-1px);
     }
 
+    /* Task 04: Citation pills, History search/pin & Overflow safety */
+    html, body {
+      overflow-x: hidden;
+    }
+
+    .source-title, .source-pub, .source-domain, .report-main-title, .chapter-title, .video-title {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .citation-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 8px;
+    }
+
+    .citation-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      color: #c7d2fe;
+    }
+
+    .citation-pill-year {
+      background: rgba(6, 182, 212, 0.12);
+      border-color: rgba(34, 211, 238, 0.3);
+      color: #67e8f9;
+    }
+
+    .citation-pill-cite {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(52, 211, 153, 0.3);
+      color: #6ee7b7;
+    }
+
+    .history-search-input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: #ffffff;
+      font-size: 0.84rem;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .history-search-input:focus {
+      border-color: var(--accent-indigo);
+    }
+
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .history-pin-btn {
+      color: var(--text-dim);
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .history-pin-btn.pinned {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+
+    .history-cred-pill {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -2203,25 +2299,59 @@
       .bar-caption { width: 78px; }
     }
 
-    /* Nyomtatás / PDF export */
+    @media (max-width: 640px) {
+      .report-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+      .report-actions .btn-ghost { flex: 1 1 auto; justify-content: center; }
+      .source-top { gap: 6px; }
+      .pill-group { flex-wrap: wrap; max-width: 100%; }
+      .video-actions-row { flex-direction: column; }
+      .video-actions-row .video-cta { width: 100%; }
+      .tldr-strip, .safety-notice, .followup-card { padding: 16px; }
+    }
+
+    /* Nyomtatás / PDF export (Magazine-Grade Light Layout) */
     @media print {
-      body { background: #ffffff !important; color: #0f172a !important; }
-      .no-print { display: none !important; }
-      .glass-card, .video-card, .source-card, .gauge-box, .exec-box, .roadmap-body {
+      @page { margin: 14mm 12mm; }
+      body { background: #ffffff !important; color: #0f172a !important; font-size: 10.5pt !important; }
+      .no-print,
+      .site-header,
+      .sticky-nav,
+      .report-actions,
+      .chart-header .pill-group,
+      .videos-head .pill-group,
+      #toggleAllChaptersBtn,
+      #sec-followup,
+      .overlay,
+      .toast,
+      .site-footer,
+      .bg-grid {
+        display: none !important;
+      }
+      .main-wrap { padding: 0 !important; max-width: 100% !important; }
+      .glass-card, .video-card, .source-card, .gauge-box, .exec-box, .roadmap-body, .tldr-strip, .safety-notice, .verdict-note, .inspector-box, .myth-card, .stat-card, .chapter-card, .roadmap-item {
         background: #ffffff !important;
         color: #0f172a !important;
         border: 1px solid #cbd5e1 !important;
         box-shadow: none !important;
         break-inside: avoid;
+        page-break-inside: avoid;
       }
-      .report-main-title, .section-title, .chapter-title, .chart-name, .source-title, .video-title, .gauge-val, .gauge-label, strong {
+      .report-main-title, .section-title, .chapter-title, .chart-name, .source-title, .video-title, .gauge-val, .gauge-label, .stat-value, .roadmap-title, .inspector-title, strong {
         color: #0f172a !important;
         -webkit-text-fill-color: #0f172a !important;
       }
-      .exec-paragraphs, .chapter-body, .section-sub, .source-summary, .video-desc, .fact-text, .myth-text {
+      .exec-paragraphs, .chapter-body, .section-sub, .source-summary, .video-desc, .fact-text, .myth-text, .roadmap-desc, .stat-sub, .tldr-list li, .safety-notice, .inspector-text, .source-why {
         color: #334155 !important;
+        background: transparent !important;
       }
+      .badge, .citation-pill {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border: 1px solid #94a3b8 !important;
+      }
+      .bar-track { background: #e2e8f0 !important; border: 1px solid #cbd5e1 !important; }
       .chapter-body { display: flex !important; }
+      a { color: #1e40af !important; text-decoration: underline !important; }
     }
   </style>
 </head>
@@ -2434,6 +2564,12 @@
         </div>
 
         <div class="report-actions">
+          <button type="button" id="forceRefreshBtn" class="btn-ghost btn-sm" title="Friss AI elemzés újragenerálása">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
+            </svg>
+            <span>Újragenerálás</span>
+          </button>
           <button type="button" id="copyShareLinkBtn" class="btn-ghost btn-sm">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
@@ -2714,6 +2850,14 @@
           </svg>
         </button>
       </div>
+
+      <input
+        type="search"
+        id="historySearchInput"
+        class="history-search-input"
+        placeholder="Keresés a mentett riportok között..."
+        aria-label="Keresés az előzmények között"
+      />
 
       <div id="historyList" class="history-list"></div>
 
@@ -3233,6 +3377,7 @@
         errorDetailText: document.getElementById('errorDetailText'),
         reportContainer: document.getElementById('reportContainer'),
         historyOverlay: document.getElementById('historyOverlay'),
+        historySearchInput: document.getElementById('historySearchInput'),
         historyList: document.getElementById('historyList'),
         historyCountBadge: document.getElementById('historyCountBadge'),
         settingsOverlay: document.getElementById('settingsOverlay'),
@@ -3553,8 +3698,12 @@
         ];
         const sources = rawSources.map(s => ({
           title: String(s?.title || 'Szakmai forrás'),
-          publication: String(s?.publication || 'Kutatási adatbázis'),
+          publication: String(s?.publication || s?.publisher || 'Kutatási adatbázis'),
+          publisher: s?.publisher ? String(s.publisher) : String(s?.publication || ''),
           domain: s?.domain ? String(s.domain) : '',
+          year: Number.isFinite(Number(s?.year)) ? Number(s.year) : null,
+          citations: Number.isFinite(Number(s?.citations)) ? Number(s.citations) : null,
+          provider: s?.provider ? String(s.provider) : '',
           category: String(s?.category || 'Szakmai forrás'),
           whyCredible: String(s?.whyCredible || 'Megbízható, ellenőrizhető szakmai forrás.'),
           summary: String(s?.summary || ''),
@@ -3884,7 +4033,7 @@ REQUIRED JSON SHAPE:
         }
       }
 
-      async function callServerResearch(topic, language, depth) {
+      async function callServerResearch(topic, language, depth, options = {}) {
         const customKey = (SafeStore.get(APIKEY_STORE, '') || '').trim();
         const mappedDepth = (depth === 'deep' || depth === 'pro') ? 'pro' : 'detailed';
 
@@ -3895,6 +4044,7 @@ REQUIRED JSON SHAPE:
             topic,
             language: language || 'hu',
             depth: mappedDepth,
+            forceRefresh: Boolean(options?.forceRefresh),
             clientApiKey: customKey || undefined
           })
         });
@@ -4002,10 +4152,18 @@ REQUIRED JSON SHAPE:
           modeBadge.classList.remove('hidden');
         } else if (rep.serverMeta) {
           const m = rep.serverMeta;
-          if (m.grounded) {
+          const sec = m.durationMs ? (m.durationMs / 1000).toFixed(1) + ' mp' : '';
+          const providers = Array.isArray(m.groundingProviders) && m.groundingProviders.length > 0
+            ? m.groundingProviders.slice(0, 3).join(' & ')
+            : '';
+
+          if (m.cached) {
+            modeBadge.textContent = 'Gyorsítótárból' + (sec ? ' • ' + sec : '') + (providers ? ' • ' + providers : '');
+          } else if (providers) {
+            modeBadge.textContent = 'Élő tudományos források • ' + providers;
+          } else if (m.grounded) {
             modeBadge.textContent = 'Élő AI • Valós webes forrásokkal';
           } else {
-            const sec = m.durationMs ? (m.durationMs / 1000).toFixed(1) + ' mp' : '';
             const modelTxt = m.modelUsed || 'gemini-3.5-flash-lite';
             modeBadge.textContent = 'Élő AI • ' + modelTxt + (sec ? ' • ' + sec : '');
           }
@@ -4413,6 +4571,12 @@ REQUIRED JSON SHAPE:
             ? '<span class="badge verified-badge" style="font-size:0.68rem;">✓ Ellenőrzött élő forrás</span>'
             : '<span class="badge curated-badge" style="font-size:0.68rem;">Kutatási kereső</span>';
 
+          const metaPills = [];
+          if (s.provider) metaPills.push(`<span class="citation-pill">${escapeHtml(s.provider)}</span>`);
+          if (s.year) metaPills.push(`<span class="citation-pill citation-pill-year">${escapeHtml(s.year)}</span>`);
+          if (s.citations && s.citations > 0) metaPills.push(`<span class="citation-pill citation-pill-cite">${escapeHtml(s.citations)} hivatkozás</span>`);
+          const metaRowHtml = metaPills.length ? `<div class="citation-meta-row">${metaPills.join('')}</div>` : '';
+
           return `
             <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="source-card">
               <div>
@@ -4422,6 +4586,7 @@ REQUIRED JSON SHAPE:
                 </div>
                 <h4 class="source-title">${escapeHtml(s.title)}</h4>
                 <div class="source-pub">${escapeHtml(s.publication)}${s.domain && s.domain !== s.publication ? ` <span class="source-domain">(${escapeHtml(s.domain)})</span>` : ''}</div>
+                ${metaRowHtml}
                 <p class="source-summary">${escapeHtml(s.summary)}</p>
                 <div class="source-why"><strong>Miért hiteles?</strong> ${escapeHtml(s.whyCredible)}</div>
               </div>
@@ -4487,8 +4652,12 @@ REQUIRED JSON SHAPE:
       function saveToHistory(report) {
         if (!report || report.isSample) return;
         const key = (report.originalQuery || report.topicTitle || '').toLowerCase().trim();
+        const prev = state.history.find(h => (h.originalQuery || h.topicTitle || '').toLowerCase().trim() === key);
+        const entry = { ...report, pinned: Boolean(prev?.pinned || report.pinned) };
         state.history = state.history.filter(h => (h.originalQuery || h.topicTitle || '').toLowerCase().trim() !== key);
-        state.history.unshift(report);
+        state.history.unshift(entry);
+        // Keep pinned items first, then most recent, capped at 15
+        state.history.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
         if (state.history.length > 15) state.history = state.history.slice(0, 15);
         SafeStore.set(HISTORY_KEY, state.history);
         renderHistoryUI();
@@ -4506,19 +4675,41 @@ REQUIRED JSON SHAPE:
           return;
         }
 
-        dom.historyList.innerHTML = state.history.map((item, idx) => {
+        const filterText = (dom.historySearchInput?.value || '').trim().toLowerCase();
+        const indexed = state.history
+          .map((item, idx) => ({ item, idx }))
+          .sort((a, b) => Number(Boolean(b.item.pinned)) - Number(Boolean(a.item.pinned)))
+          .filter(({ item }) => {
+            if (!filterText) return true;
+            const hay = `${item.topicTitle || ''} ${item.originalQuery || ''} ${item.category || ''}`.toLowerCase();
+            return hay.includes(filterText);
+          });
+
+        if (!indexed.length) {
+          dom.historyList.innerHTML = `
+            <div style="text-align:center; padding:30px 16px; color:var(--text-muted); font-size:0.84rem;">
+              Nincs a keresésnek megfelelő mentett riport.
+            </div>
+          `;
+          return;
+        }
+
+        dom.historyList.innerHTML = indexed.map(({ item, idx }) => {
           const dt = item.createdAt ? new Date(item.createdAt).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+          const sciScore = Number.isFinite(Number(item?.credibility?.scientificBase))
+            ? Math.round(Number(item.credibility.scientificBase))
+            : null;
           return `
             <div class="history-item">
               <button type="button" class="history-open" data-open="${idx}">
                 <div class="history-title">${escapeHtml(item.topicTitle || item.originalQuery)}</div>
                 <div class="history-meta">${escapeHtml(item.category || 'Riport')} • ${escapeHtml(dt)}</div>
+                ${sciScore !== null ? `<span class="history-cred-pill">Tudomány: ${sciScore}%</span>` : ''}
               </button>
-              <button type="button" class="icon-btn-sm icon-btn-del" data-del="${idx}" title="Törlés">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
-                </svg>
-              </button>
+              <div class="history-actions">
+                <button type="button" class="icon-btn-sm history-pin-btn ${item.pinned ? 'pinned' : ''}" data-pin="${idx}" title="${item.pinned ? 'Kitűzés feloldása' : 'Kitűzés'}">★</button>
+                <button type="button" class="icon-btn-sm icon-btn-del" data-del="${idx}" title="Törlés" aria-label="Törlés">×</button>
+              </div>
             </div>
           `;
         }).join('');
@@ -4533,6 +4724,17 @@ REQUIRED JSON SHAPE:
               dom.historyOverlay.classList.add('hidden');
               showToast('Korábbi riport betöltve!');
             }
+          });
+        });
+
+        dom.historyList.querySelectorAll('[data-pin]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.pin);
+            if (!state.history[idx]) return;
+            state.history[idx].pinned = !state.history[idx].pinned;
+            state.history.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+            SafeStore.set(HISTORY_KEY, state.history);
+            renderHistoryUI();
           });
         });
 
@@ -4599,7 +4801,7 @@ REQUIRED JSON SHAPE:
       // =======================================================================
       // 10. FŐ MUNKAFOLYAMAT & ESEMÉNYKEZELŐK
       // =======================================================================
-      async function runLiveResearch(rawTopic) {
+      async function runLiveResearch(rawTopic, options = {}) {
         const topic = String(rawTopic || '').trim();
         if (!topic) {
           showToast('Kérlek, írj be egy témát a keresőbe!');
@@ -4614,7 +4816,7 @@ REQUIRED JSON SHAPE:
         startLoader(topic);
 
         try {
-          const result = await callServerResearch(topic, state.outputLang, state.depth);
+          const result = await callServerResearch(topic, state.outputLang, state.depth, options);
           setLoaderState(100, 3);
 
           const normalized = normalizeReportData(result.report, topic);
@@ -4778,7 +4980,13 @@ REQUIRED JSON SHAPE:
           });
         });
 
-        // Export, Megosztás & Új keresés
+        // Export, Megosztás, Újragenerálás & Új keresés
+        document.getElementById('forceRefreshBtn').addEventListener('click', () => {
+          const topic = (state.currentReport?.originalQuery || dom.topicInput.value || '').trim();
+          if (!topic) return;
+          runLiveResearch(topic, { forceRefresh: true });
+        });
+
         document.getElementById('copyShareLinkBtn').addEventListener('click', async () => {
           const q = (state.currentReport?.originalQuery || dom.topicInput.value || '').trim();
           if (!q) return;
@@ -4824,7 +5032,13 @@ REQUIRED JSON SHAPE:
         document.getElementById('brandResetBtn').addEventListener('click', focusSearchTop);
 
         // Előzmények drawer
-        document.getElementById('openHistoryBtn').addEventListener('click', () => dom.historyOverlay.classList.remove('hidden'));
+        if (dom.historySearchInput) {
+          dom.historySearchInput.addEventListener('input', renderHistoryUI);
+        }
+        document.getElementById('openHistoryBtn').addEventListener('click', () => {
+          dom.historyOverlay.classList.remove('hidden');
+          if (dom.historySearchInput) dom.historySearchInput.focus();
+        });
         document.getElementById('closeHistoryBtn').addEventListener('click', () => dom.historyOverlay.classList.add('hidden'));
         dom.historyOverlay.addEventListener('click', (e) => {
           if (e.target === dom.historyOverlay) dom.historyOverlay.classList.add('hidden');
@@ -4900,8 +5114,27 @@ REQUIRED JSON SHAPE:
           });
         }
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && dom.ytModalOverlay && !dom.ytModalOverlay.classList.contains('hidden')) {
-            closeYtModal();
+          if (e.key === 'Escape') {
+            if (dom.ytModalOverlay && !dom.ytModalOverlay.classList.contains('hidden')) {
+              closeYtModal();
+            }
+            if (dom.settingsOverlay && !dom.settingsOverlay.classList.contains('hidden')) {
+              dom.settingsOverlay.classList.add('hidden');
+            }
+            if (dom.historyOverlay && !dom.historyOverlay.classList.contains('hidden')) {
+              dom.historyOverlay.classList.add('hidden');
+            }
+            return;
+          }
+
+          if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const active = document.activeElement;
+            const tag = active ? active.tagName.toLowerCase() : '';
+            if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !(active && active.isContentEditable)) {
+              e.preventDefault();
+              dom.topicInput.focus();
+              dom.topicInput.select();
+            }
           }
         });
 
