@@ -531,8 +531,8 @@ function buildResearchPrompt(topic, language, depth, liveEvidenceSources = []) {
 
   const depthRule =
     depth === 'pro'
-      ? 'DEEP PRO MODE: Deliver an exhaustive, expert-grade synthesis with rich biological/technical mechanisms: 6-7 deepDiveChapters (each with 3 dense paragraphs + 2-3 highlights), 6-8 impactFactors, 4 chronological roadmap phases, 5-6 factVsMyth cards, EXACTLY 8 videos (4 tiktok, 4 youtube), 6-8 additional authoritative sources, 4-5 crisp tldr bullets, and 4-5 followUpTopics.'
-      : 'DETAILED MODE: Deliver thorough, high-signal analysis (zero generic fluff): 4-5 deepDiveChapters (each with 2-3 rich paragraphs + 2 highlights), 5-6 impactFactors, 3 roadmap phases, 4-5 factVsMyth cards, EXACTLY 6 videos (3 tiktok, 3 youtube), 5-6 authoritative sources, 3-5 crisp tldr bullets, and 4-5 followUpTopics.';
+      ? 'DEEP PRO MODE: Deliver an exhaustive, expert-grade synthesis with rich biological/technical mechanisms: 6 deepDiveChapters (each with 2-3 dense, high-signal paragraphs + 2-3 highlights), 6-7 impactFactors, 4 chronological roadmap phases, 5 factVsMyth cards, 8 videos (4 tiktok, 4 youtube), 6 authoritative sources, 4-5 crisp tldr bullets, and 4-5 followUpTopics. Keep prose dense and insight-rich without repetitive padding.'
+      : 'DETAILED MODE: Deliver thorough, high-signal analysis (zero generic fluff): 4-5 deepDiveChapters (each with 2-3 rich paragraphs + 2 highlights), 5-6 impactFactors, 3 roadmap phases, 4-5 factVsMyth cards, 6 videos (3 tiktok, 3 youtube), 5-6 authoritative sources, 3-5 crisp tldr bullets, and 4-5 followUpTopics.';
 
   const evidenceBlock =
     liveEvidenceSources.length > 0
@@ -1464,14 +1464,17 @@ export default async function handler(req, res) {
   // Step 1: Parallel free keyless live evidence grounding (OpenAlex + PubMed + Wikipedia) <= 3.5s
   const liveEvidence = await gatherLiveEvidence(cleanTopic, language);
 
-  // Step 2: Build RAG-Lite prompt & select Gemini execution tiers (respecting grounding circuit breaker)
+  // Step 2: Build RAG-Lite prompt & select Gemini execution tiers (respecting grounding circuit breaker & live evidence coverage)
   const prompt = buildResearchPrompt(cleanTopic, language, depth, liveEvidence.sources);
-  const skipGeminiSearch = Date.now() < geminiSearchCooldownUntil;
-  const jsonTierTimeout = depth === 'pro' ? 38000 : 30000;
+  const skipGeminiSearch =
+    Date.now() < geminiSearchCooldownUntil ||
+    liveEvidence.sources.length >= 3 ||
+    depth === 'pro';
+  const jsonTierTimeout = depth === 'pro' ? 42000 : 30000;
 
   const tiers = [];
   if (!skipGeminiSearch) {
-    tiers.push({ model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 22000 });
+    tiers.push({ model: 'gemini-3.5-flash-lite', useGoogleSearch: true, jsonMode: false, timeoutMs: 16000 });
   }
   tiers.push(
     { model: 'gemini-3.5-flash-lite', useGoogleSearch: false, jsonMode: true, timeoutMs: jsonTierTimeout },
